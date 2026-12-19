@@ -99,11 +99,17 @@ Put both in `pack-output/` on the same platform and run `vx just verify-pack`
 offline to compare the receipt with the checked-out locks and the hashes of
 the archive and sole executable. The receipt is unsigned.
 
-Only Windows x64 has a packaging job. Linux x64 and macOS ARM64 still need
-native builds and runtime checks. On macOS Intel the locked cryptography
-release has no compatible wheel. A verified native wheel is needed before
-binary-only installation can succeed. Core still owns distribution. Track the
-remaining work in
+CI builds and verifies archives on Windows x64, Linux x64 and macOS ARM64.
+On Linux and macOS ARM64, `vx just smoke-packed` also launches the executable
+from the verified tarball in a temporary directory. Linux CI uses Xvfb and
+a D-Bus session. The test requires registered backend handlers, a nonempty
+reply to the frontend's sample request and a subsequent heartbeat. It stops
+the process group and retains only `pack-output/smoke.json`. This checks
+startup without assessing the rendered UI. Windows CI only verifies the ZIP.
+
+Intel macOS is excluded because the locked cryptography release has no
+compatible wheel. Binary-only installation needs a verified native wheel.
+Core still owns distribution. Track the remaining work in
 [issue #2](https://github.com/try-auroraview/auroraview-gallery/issues/2).
 
 ## Known debt
