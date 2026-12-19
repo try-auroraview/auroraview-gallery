@@ -29,7 +29,14 @@ class Startup:
 
     def observe(self, line: str) -> None:
         line = re.sub(r"\x1b\[[0-9;]*m", "", line)
-        for error in ("Python ready signal timeout", "pong timeout", "Python process exited"):
+        for error in (
+            "Fatal Python error",
+            "ModuleNotFoundError",
+            "ImportError:",
+            "Python ready signal timeout",
+            "pong timeout",
+            "Python process exited",
+        ):
             if error in line:
                 raise RuntimeError(error)
         ready = re.search(r"Python backend ready with (\d+) handlers", line)
@@ -89,7 +96,7 @@ def launch(executable: Path, startup: Startup, timeout: float = 120) -> None:
     # Read only complete records from this invocation. Raw IPC can contain
     # private data, so keep it inside the temporary directory.
     log = executable.parent / "startup.log"
-    env = {**os.environ, "RUST_LOG": "debug", "PYTHONUNBUFFERED": "1"}
+    env = {**os.environ, "RUST_LOG": "debug", "AURORAVIEW_GALLERY_RUST_TELEMETRY_DISABLED": "1"}
     with log.open("wb") as writer, log.open("rb") as reader:
         process = subprocess.Popen(
             [str(executable)],

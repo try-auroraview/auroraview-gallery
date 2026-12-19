@@ -37,6 +37,7 @@ class StartupTests(unittest.TestCase):
         for failure in (
             READY.replace("4 handlers", "0 handlers"),
             "ERROR Python ready signal timeout",
+            "Fatal Python error: init_fs_encoding",
             "WARN Ping thread: pong timeout, exiting",
             REPLY.replace("true", "false"),
             REPLY.replace('[{"id":"sample"}]', "[]"),
