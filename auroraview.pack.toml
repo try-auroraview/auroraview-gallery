@@ -61,13 +61,10 @@ type = "python"                                 # "python" | "go" | "rust" | "no
 [backend.python]
 version = "3.11"
 entry_point = "main:run_gallery"
-# `auroraview` comes from PyPI: Gallery no longer reaches into the framework
-# monorepo for the in-tree `python/` bindings.
-# `auroraview-ai` is optional and unpublished. To bundle the AI panel, add its
-# `src` directory to include_paths and set AURORAVIEW_AI_SRC at runtime.
-packages = ["auroraview==0.5.11", "pyyaml", "pydantic-ai-slim[openai,anthropic,google]", "httpx"]
-include_paths = [".", "examples"]
-exclude = ["*.pyc", "__pycache__", "*.egg-info", "tests", "node_modules", "dist", "pack-output"]
+# `vx just pack` stages the locked wheels and requirements alongside this manifest.
+packages = ["--require-hashes", "--only-binary", ":all:", "-r", "pack-requirements.txt"]
+include_paths = ["."]
+exclude = ["pack-requirements.txt"]
 optimize = 1
 strategy = "standalone"                         # "standalone" | "pyoxidizer" | "embedded" | "portable" | "system"
 pip_via_vx_only = true
@@ -177,7 +174,7 @@ console = false
 # Build Configuration
 # ============================================================================
 [build]
-before = ["python scripts/ensure_gallery_dist.py"]
+before = []
 after = []
 resources = ["./public"]
 exclude = ["*.map", "*.ts", "node_modules"]
@@ -189,7 +186,7 @@ release = true
 # ============================================================================
 [vx]
 enabled = true
-ensure = ["python@3.11", "uv", "npm"]
+ensure = ["python@3.11", "uv"]
 
 # ============================================================================
 # Hooks Configuration (file collection)

@@ -32,6 +32,7 @@ venv/
 
 # Packaging output
 pack-output/
+.gallery-build/
 
 # The packed executable is a release artifact, never a repo file.
 *.exe
