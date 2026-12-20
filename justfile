@@ -26,6 +26,9 @@ pack:
 verify-pack:
     {{python}} scripts/package_gallery.py --verify
 
+smoke-packed:
+    {{python}} -m scripts.smoke_packed
+
 lint:
     npm run lint
 

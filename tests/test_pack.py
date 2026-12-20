@@ -71,6 +71,7 @@ class PackInputs(unittest.TestCase):
         backend = manifest["backend"]["python"]
         self.assertEqual(backend["entry_point"], "main:run_gallery")
         self.assertEqual(backend["strategy"], "standalone")
+        self.assertIn("PYTHONHOME", backend["isolation"]["clear_env"])
         self.assertTrue(backend["pip_via_vx_only"])
         self.assertEqual(backend["include_paths"], ["."])
         self.assertIn(gallery.REQUIREMENTS, backend["exclude"])

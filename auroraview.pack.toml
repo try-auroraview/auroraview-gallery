@@ -74,6 +74,9 @@ pip_via_vx_only = true
 [backend.python.isolation]
 pythonpath = true
 path = true
+# The CLI sets PYTHONHOME to the executable directory (python/bin on Unix).
+# Let the bundled interpreter locate its own standard library instead.
+clear_env = ["PYTHONHOME"]
 extra_path = []
 extra_pythonpath = []
 # Inherit API keys from system environment

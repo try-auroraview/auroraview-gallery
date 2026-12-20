@@ -1,0 +1,101 @@
+"""Exercise the native startup protocol without a GUI or network."""
+
+import hashlib
+import io
+import json
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import package_gallery as gallery
+from scripts import smoke_packed as smoke
+
+READY = "INFO Python backend ready with 4 handlers in 1ms"
+SAMPLES = "DEBUG [Rust] API call: api.get_samples (id: av_call_1)"
+PONG = 'DEBUG Python response: {"id":"__av_ping_3","ok":true,"result":{"status":"pong"}}'
+REPLY = 'DEBUG Python response: {"id":"av_call_1","ok":true,"result":[{"id":"sample"}]}'
+
+
+class StartupTests(unittest.TestCase):
+    def test_requires_correlated_response_and_later_heartbeat(self):
+        state = smoke.Startup()
+        for line in (SAMPLES, REPLY, READY, PONG, SAMPLES, REPLY.replace("av_call_1", "other")):
+            state.observe(line)
+        self.assertEqual(state.samples, 0)
+        state.observe(REPLY)
+        self.assertEqual(state.samples, 1)
+        self.assertFalse(state.pong)
+        state.observe(PONG.replace("pong", "error"))
+        self.assertFalse(state.pong)
+        state.observe("\x1b[32m" + PONG + "\x1b[0m")
+        self.assertTrue(state.pong)
+
+    def test_rejects_incomplete_startup(self):
+        for failure in (
+            READY.replace("4 handlers", "0 handlers"),
+            "ERROR Python ready signal timeout",
+            "Fatal Python error: init_fs_encoding",
+            "WARN Ping thread: pong timeout, exiting",
+            REPLY.replace("true", "false"),
+            REPLY.replace('[{"id":"sample"}]', "[]"),
+        ):
+            with self.subTest(failure=failure):
+                state = smoke.Startup()
+                state.observe(READY)
+                state.observe(SAMPLES)
+                with self.assertRaises(RuntimeError):
+                    state.observe(failure)
+
+    def test_early_exit_and_timeout_cleanup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "auroraview-gallery"
+            with (
+                patch.object(subprocess, "Popen") as spawn,
+                patch.object(smoke, "stop_group") as stop,
+            ):
+                spawn.return_value.poll.return_value = 0
+                with self.assertRaisesRegex(RuntimeError, "exited"):
+                    smoke.launch(path, smoke.Startup())
+                stop.assert_called_once_with(spawn.return_value)
+                stop.reset_mock()
+                spawn.return_value.poll.return_value = None
+                with self.assertRaises(TimeoutError):
+                    smoke.launch(path, smoke.Startup(), timeout=0)
+                stop.assert_called_once_with(spawn.return_value)
+                self.assertEqual(spawn.call_args.kwargs["env"]["RUST_LOG"], "debug")
+
+    def test_smoke_extracts_only_verified_executable_with_execute_bit(self):
+        target = "linux-x64"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = root / gallery.gallery_archive(target)
+            exe = root / "auroraview-gallery"
+            exe.write_bytes(b"unpacked build output")
+            dest = root / "fresh"
+            dest.mkdir()
+            content = b"archived bytes"
+            for mode in (0o644, 0o755):
+                with tarfile.open(archive, "w:gz") as bundle:
+                    entry = tarfile.TarInfo(exe.name)
+                    entry.mode = mode
+                    entry.size = len(content)
+                    bundle.addfile(entry, io.BytesIO(content))
+                receipt = {
+                    **gallery.locked_inputs(target),
+                    "archive": {"file": archive.name, "sha256": gallery.sha256(archive)},
+                    "executable": {"file": exe.name, "sha256": gallery.sha256(exe)},
+                }
+                path = root / "receipt.json"
+                path.write_text(json.dumps(receipt), encoding="utf-8")
+                with self.assertRaises(SystemExit):
+                    smoke.unpack(root, target, dest)
+                receipt["executable"]["sha256"] = hashlib.sha256(content).hexdigest()
+                path.write_text(json.dumps(receipt), encoding="utf-8")
+                if mode == 0o644:
+                    with self.assertRaises(RuntimeError):
+                        smoke.unpack(root, target, dest)
+                else:
+                    self.assertEqual(smoke.unpack(root, target, dest).read_bytes(), content)

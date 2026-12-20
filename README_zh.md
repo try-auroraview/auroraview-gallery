@@ -90,8 +90,14 @@ Windows CI 分开保存 ZIP 与 `receipt.json`。在相同平台将两者放入 
 运行 `vx just verify-pack` 即可离线比对当前锁文件、归档及包内唯一可执行文件的摘要。
 这项检查只能验证一致性，无法证明来源可信。
 
-目前只有 Windows x64 配置了打包任务。Linux x64 和 macOS ARM64 仍需原生构建及运行验证。
-macOS Intel 缺少锁定版本的 cryptography wheel，需要提供经核验的原生 wheel 才能满足安装条件。
+CI 在 Windows x64、Linux x64 和 macOS ARM64 上打包并校验归档。Linux 和 macOS ARM64
+还会运行 `vx just smoke-packed`，从已校验的 tar.gz 解出程序，在临时目录实际启动。
+Linux CI 使用 Xvfb 和独立的 D-Bus 会话。测试检查后端注册、前端请求示例列表后收到的
+非空响应，以及随后的心跳。结束时清理进程组，只保留 `pack-output/smoke.json`。
+这项测试不验收界面显示效果。Windows CI 只校验 ZIP。
+
+macOS Intel 缺少锁定版本的 cryptography wheel。当前安装策略只允许经校验的二进制包，
+因此该平台暂不加入打包矩阵。
 发布仍由 Core 负责，进度见 [议题 #2](https://github.com/try-auroraview/auroraview-gallery/issues/2)。
 
 ## 已知债务
