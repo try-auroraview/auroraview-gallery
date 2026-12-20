@@ -1,40 +1,35 @@
-import { cn } from '../lib/utils';
+import { AgentBadge } from '@auroraview/agent-ui';
 import * as Icons from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className={cn(
-      "mt-16 pt-6 border-t border-border/50",
-      "bg-gradient-to-t from-background/50 to-transparent"
-    )}>
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <div className="flex items-center gap-5">
-          <span className="font-medium">AuroraView Gallery</span>
-          <a
-            href="https://github.com/try-auroraview/auroraview"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(
-              "flex items-center gap-1.5 transition-colors",
-              "hover:text-primary"
-            )}
-          >
-            <Icons.Github className="w-3.5 h-3.5" />
-            GitHub
-          </a>
-          <a
-            href="https://github.com/try-auroraview/auroraview/issues"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-primary transition-colors"
-          >
-            Report Issue
-          </a>
-        </div>
-        <div className="flex items-center gap-2">
-          <Icons.Scale className="w-3 h-3" />
-          MIT License
-        </div>
+    <footer className="av-gallery-footer">
+      <div className="av-gallery-footer-links">
+        <strong style={{ color: 'var(--av-agent-text, #f0f0f2)' }}>AuroraView Gallery</strong>
+        <AgentBadge tone="info" variant="subtle" size="sm">
+          Powered by @auroraview/agent-ui
+        </AgentBadge>
+        <a
+          href="https://github.com/try-auroraview/auroraview"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="av-gallery-footer-link"
+        >
+          <Icons.Github size={14} aria-hidden="true" />
+          GitHub
+        </a>
+        <a
+          href="https://github.com/try-auroraview/auroraview-gallery/issues"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="av-gallery-footer-link"
+        >
+          Report Issue
+        </a>
+      </div>
+      <div className="av-gallery-inline-row">
+        <Icons.Scale size={14} aria-hidden="true" />
+        <span>MIT License</span>
       </div>
     </footer>
   );
