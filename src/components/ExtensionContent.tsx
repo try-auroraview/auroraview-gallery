@@ -1,6 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { cn } from '../lib/utils';
 import * as Icons from 'lucide-react';
+import {
+  AgentAlertBanner,
+  AgentBadge,
+  AgentButton,
+  AgentIconButton,
+  AgentKeyValueList,
+  AgentSkeleton,
+} from '@auroraview/agent-ui';
 
 interface ExtensionContentProps {
   extensionId: string;
@@ -457,11 +464,13 @@ export function ExtensionContent({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <div className="flex flex-col items-center gap-3">
-          <Icons.Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <span className="text-sm text-muted-foreground">Loading extension...</span>
+      <div className="flex flex-col gap-3 p-4 h-full justify-center">
+        <div className="flex items-center gap-2 text-xs text-[var(--av-agent-muted)]">
+          <Icons.Loader2 className="w-4 h-4 animate-spin text-[var(--av-agent-accent)]" />
+          <span>Loading extension...</span>
         </div>
+        <AgentSkeleton variant="rect" height="4.5rem" />
+        <AgentSkeleton variant="text" lines={3} />
       </div>
     );
   }
@@ -469,66 +478,38 @@ export function ExtensionContent({
   if (error) {
     return (
       <div className="flex flex-col h-full">
-        {/* Error Header */}
-        <div className="p-4 border-b border-border">
-          <div className="flex items-center gap-2 text-destructive">
-            <Icons.AlertCircle className="w-5 h-5" />
-            <span className="font-medium">Extension Error</span>
-          </div>
+        <div className="flex-1 p-4 overflow-auto space-y-4">
+          <AgentAlertBanner
+            tone="danger"
+            title="Extension Error"
+            description={error}
+          />
+          <AgentKeyValueList
+            items={[
+              { label: 'Name', value: extensionName },
+              { label: 'ID', value: extensionId, mono: true },
+              { label: 'Path', value: sidePanelPath, mono: true },
+            ]}
+          />
         </div>
 
-        {/* Error Content */}
-        <div className="flex-1 p-4 overflow-auto">
-          <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
-            <p className="text-sm text-destructive break-words">{error}</p>
-          </div>
-
-          {/* Extension Info */}
-          <div className="mt-4 p-4 bg-muted/30 rounded-lg">
-            <h4 className="text-sm font-medium mb-2">Extension Details</h4>
-            <dl className="text-xs space-y-1">
-              <div className="flex">
-                <dt className="w-20 text-muted-foreground">Name:</dt>
-                <dd>{extensionName}</dd>
-              </div>
-              <div className="flex">
-                <dt className="w-20 text-muted-foreground">ID:</dt>
-                <dd className="font-mono">{extensionId}</dd>
-              </div>
-              <div className="flex">
-                <dt className="w-20 text-muted-foreground">Path:</dt>
-                <dd className="font-mono truncate">{sidePanelPath}</dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="p-4 border-t border-border space-y-2">
-          <button
+        <div className="p-4 border-t border-[var(--av-agent-border)] flex flex-col gap-2">
+          <AgentButton
+            variant="primary"
+            fullWidth
+            leftIcon={<Icons.RefreshCw className="w-4 h-4" />}
             onClick={handleReload}
-            className={cn(
-              "w-full flex items-center justify-center gap-2 px-4 py-2",
-              "bg-primary text-primary-foreground rounded-lg",
-              "hover:bg-primary/90 transition-colors",
-              "text-sm font-medium"
-            )}
           >
-            <Icons.RefreshCw className="w-4 h-4" />
             Retry
-          </button>
-          <button
+          </AgentButton>
+          <AgentButton
+            variant="secondary"
+            fullWidth
+            leftIcon={<Icons.ExternalLink className="w-4 h-4" />}
             onClick={handleOpenExternal}
-            className={cn(
-              "w-full flex items-center justify-center gap-2 px-4 py-2",
-              "bg-muted text-foreground rounded-lg",
-              "hover:bg-muted/80 transition-colors",
-              "text-sm"
-            )}
           >
-            <Icons.ExternalLink className="w-4 h-4" />
             Open in Browser
-          </button>
+          </AgentButton>
         </div>
       </div>
     );
@@ -537,71 +518,66 @@ export function ExtensionContent({
   // Render extension content
   return (
     <div className="flex flex-col h-full">
-      {/* Dev Mode Warning Banner */}
       {isDevMode && (
-        <div className="px-3 py-2 bg-amber-500/10 border-b border-amber-500/20 text-amber-600 dark:text-amber-400">
-          <div className="flex items-center gap-2 text-xs">
-            <Icons.AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
-            <span>
-              Development mode extension detected. Some features may not work. 
-              Build with <code className="px-1 py-0.5 bg-amber-500/20 rounded text-[10px]">wxt build</code> for production.
-            </span>
-          </div>
+        <div className="p-2 border-b border-[var(--av-agent-border)]">
+          <AgentAlertBanner
+            tone="warn"
+            title="Development mode extension detected"
+            description="Some features may not work. Build with wxt build for production."
+          />
         </div>
       )}
-      
+
       {/* Toolbar */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-muted/20">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Icons.Puzzle className="w-3.5 h-3.5" />
-          <span className="truncate max-w-[150px]">{extensionName}</span>
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--av-agent-border)] bg-[var(--av-agent-surface)]">
+        <div className="flex items-center gap-2 text-xs text-[var(--av-agent-muted)] min-w-0">
+          <Icons.Puzzle className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate max-w-[150px] text-[var(--av-agent-text)] font-medium">
+            {extensionName}
+          </span>
           {extensionInfo?.version && (
-            <span className="px-1.5 py-0.5 bg-muted rounded text-[10px]">
+            <AgentBadge tone="neutral" variant="subtle" size="sm">
               v{extensionInfo.version}
-            </span>
+            </AgentBadge>
           )}
           {isDevMode && (
-            <span className="px-1.5 py-0.5 bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded text-[10px] font-medium">
+            <AgentBadge tone="warn" variant="subtle" size="sm">
               DEV
-            </span>
+            </AgentBadge>
           )}
         </div>
-        <div className="flex items-center gap-1">
-          <button
+        <div className="flex items-center gap-1 shrink-0">
+          <AgentIconButton
+            icon={<Icons.FolderOpen className="w-3.5 h-3.5" />}
+            label="Open extension folder"
+            size="sm"
             onClick={handleOpenFolder}
-            className="p-1 rounded hover:bg-muted transition-colors"
-            title="Open extension folder"
-          >
-            <Icons.FolderOpen className="w-3.5 h-3.5 text-muted-foreground" />
-          </button>
-          <button
+          />
+          <AgentIconButton
+            icon={<Icons.Bug className="w-3.5 h-3.5" />}
+            label="Open DevTools"
+            size="sm"
             onClick={handleOpenDevTools}
-            className="p-1 rounded hover:bg-muted transition-colors"
-            title="Open DevTools"
-          >
-            <Icons.Bug className="w-3.5 h-3.5 text-muted-foreground" />
-          </button>
-          <button
+          />
+          <AgentIconButton
+            icon={<Icons.RefreshCw className="w-3.5 h-3.5" />}
+            label="Reload extension"
+            size="sm"
             onClick={handleReload}
-            className="p-1 rounded hover:bg-muted transition-colors"
-            title="Reload extension"
-          >
-            <Icons.RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
-          </button>
-          <button
+          />
+          <AgentIconButton
+            icon={<Icons.ExternalLink className="w-3.5 h-3.5" />}
+            label="Open in browser"
+            size="sm"
             onClick={handleOpenExternal}
-            className="p-1 rounded hover:bg-muted transition-colors"
-            title="Open in browser"
-          >
-            <Icons.ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
-          </button>
+          />
         </div>
       </div>
 
       {/* Extension Content Container */}
-      <div 
+      <div
         ref={contentRef}
-        className="flex-1 overflow-hidden bg-background"
+        className="flex-1 overflow-hidden bg-[var(--av-agent-canvas)]"
         style={{ minHeight: 0 }}
       />
     </div>
