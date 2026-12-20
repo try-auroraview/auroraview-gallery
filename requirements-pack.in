@@ -1,0 +1,4 @@
+packaging
+pyyaml
+httpx
+pydantic-ai-slim[openai,anthropic,google]>=1.0.0,<2

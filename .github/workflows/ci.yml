@@ -42,10 +42,42 @@ jobs:
           path: dist/
           retention-days: 7
 
+  package-windows:
+    name: Standalone package (Windows x64)
+    needs: frontend
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: vx-org/vx@7e21e86914cc70ad3204a426f43745770d0ba378 # v0.9.39
+        with:
+          version: '0.9.39'
+          tools: just python@3.11.15 uv
+      - run: vx just check-pack
+      - uses: actions/download-artifact@v4
+        with:
+          name: gallery-dist
+          path: dist
+      - run: vx just pack
+      - run: vx just verify-pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gallery-package-x86_64-pc-windows-msvc
+          path: pack-output/auroraview-gallery-*-x86_64-pc-windows-msvc.zip
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gallery-receipt-x86_64-pc-windows-msvc
+          path: pack-output/receipt.json
+          if-no-files-found: error
+          retention-days: 7
+
   python:
     name: Python host
-    # auroraview publishes win_amd64 and macosx wheels only - there is no
-    # manylinux build - so the host cannot be installed on a Linux runner.
+    # The development host still pins the older PyPI wheel in requirements.txt.
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:

@@ -37,26 +37,15 @@ python main.py
 前端迭代需要热更新时，可在一个终端跑 `npm run dev`，另一个跑 `python main.py`；
 宿主加载 `dist/`，Vite 独立提供开发服务器。
 
-## 平台支持
+## 开发与打包依赖
 
-Python 宿主**目前只能装在 Windows 与 macOS 上**。Linux wheel 从 AuroraView 0.5.13
-起已经有了，但 PyPI 仍停留在 0.5.11，该版本只有 `win_amd64` 与 `macosx` wheel、
-没有 Linux 构建，因此当下在 Linux 上 `pip install -r requirements.txt` 无可用版本。
-这是**发布滞后，而非平台限制** —— 0.5.13 及以上进入 PyPI 后 Linux 即可用。
+开发宿主使用 `requirements.txt` 指定的 PyPI wheel。CI 在 Windows 上检查未安装 AI 时的宿主导入。
+开发 AI 面板时，将 `AURORAVIEW_AI_SRC` 指向
+[auroraview-ai](https://github.com/try-auroraview/auroraview-ai) 仓库中的
+`packages/auroraview-ai/src`，并安装其依赖。前端继续使用 `package-lock.json` 锁定的 npm SDK。
 
-前端可在任意平台构建。CI 在 Linux 上构建前端，Python 宿主作业跑在 Windows 上，
-以便验证当前 PyPI 版本真正支持的平台。
-
-## 与框架的关系
-
-Gallery 只通过已发布的包依赖 AuroraView：
-
-- **Python** — PyPI 上的 [`auroraview`](https://pypi.org/project/auroraview/)。
-- **前端** — npm 上的 [`@auroraview/sdk`](https://www.npmjs.com/package/@auroraview/sdk)。
-
-仓库内不会引用本目录之外的源码。唯一的例外是 AI Agent 侧边栏：`auroraview-ai` 尚未发布，
-因此除非设置 `AURORAVIEW_AI_SRC` 指向本地框架检出目录，该面板保持禁用。
-`backend/__init__.py` 与 `main.py` 都会优雅处理该导入缺失。
+打包宿主使用同一 Core 发布版的 CLI 和 Python wheel，并从固定提交的归档构建 AI。
+详见[独立打包](#独立打包)。
 
 ## 随仓附带的 `examples/` 目录
 
@@ -76,17 +65,34 @@ python scripts/sync_examples.py /path/to/auroraview
 
 脚本会列出变更并记录同步来源的上游 commit。
 
-## 已知缺口：打包
+## 独立打包
 
-`auroraview.pack.toml` 已从框架仓库随迁，但 Gallery 目前还不能自行打包。
-`pack` 命令位于 Rust 编写的 `auroraview-cli` 中 —— 该二进制其实已经在每次
-[AuroraView release](https://github.com/try-auroraview/auroraview/releases) 中
-随 Windows、Linux、macOS 三个平台发布，但它**还没有安装入口**（既无包管理器渠道，
-也没有 `vx` recipe），所以 Gallery 目前没有受支持的方式拿到它。
-PyPI 上的 `auroraview` 命令只是一个 WebView 启动器，没有 `pack` 子命令。
+在本仓库中通过 vx 执行以下命令。构建工具使用 Python 3.11.15，首次构建需要联网获取工具和依赖。
 
-缺的是「安装器」，不是二进制本身。见
-[issue #2](https://github.com/try-auroraview/auroraview-gallery/issues/2)。
+```bash
+vx just check-pack
+vx just install
+vx just build
+vx just pack
+vx just verify-pack
+```
+
+`check-pack` 使用构建解释器离线检查契约，无需前端产物、Core 或 AI 源码检出和发布二进制。
+`pack` 使用当前的 `dist/`，根据 `upstream.toml` 校验 CLI、wheel 和 AI 归档的 SHA-256，
+命中 `.gallery-build/` 缓存时也会校验。AI 构建依赖由 `requirements-ai-build.txt` 锁定。
+安装阶段使用 `requirements-pack.txt` 和两个本地 wheel，只允许通过哈希校验的二进制包。
+更新锁文件时使用对应的输入文件。例如，更新打包依赖可运行
+`vx uv pip compile requirements-pack.in -o requirements-pack.txt --python-version 3.11 --universal --generate-hashes --no-header --no-annotate`。
+
+CLI 在不启动 Gallery 的情况下检查入口、原生扩展、AI、运行时和示例文件。
+`pack-output/` 中的归档采用 Gallery 自身版本号和 Core 发布目标名称。
+Windows CI 分开保存 ZIP 与 `receipt.json`。在相同平台将两者放入 `pack-output/`，
+运行 `vx just verify-pack` 即可离线比对当前锁文件、归档及包内唯一可执行文件的摘要。
+这项检查只能验证一致性，无法证明来源可信。
+
+目前只有 Windows x64 配置了打包任务。Linux x64 和 macOS ARM64 仍需原生构建及运行验证。
+macOS Intel 缺少锁定版本的 cryptography wheel，需要提供经核验的原生 wheel 才能满足安装条件。
+发布仍由 Core 负责，进度见 [议题 #2](https://github.com/try-auroraview/auroraview-gallery/issues/2)。
 
 ## 已知债务
 

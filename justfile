@@ -1,22 +1,36 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
 
+node := "vx node@22.23.5"
+python := "vx python@3.11.15"
+
 default:
     @just --list
 
 install:
-    npm ci
+    {{node}} scripts/npm.mjs ci --ignore-scripts
 
 dev:
     npm run dev -- --host 127.0.0.1
 
-build:
-    npm run build
+build: typecheck
+    {{node}} node_modules/vite/bin/vite.js build
+
+# Contract checks use only the build interpreter and tracked files.
+check-pack:
+    {{python}} -m unittest discover -s tests -p "test_pack*.py" -v
+
+# CI may supply dist/ from the frontend job.
+pack:
+    {{python}} scripts/package_gallery.py
+
+verify-pack:
+    {{python}} scripts/package_gallery.py --verify
 
 lint:
     npm run lint
 
 typecheck:
-    npm run typecheck
+    {{node}} node_modules/typescript/bin/tsc -b
 
 # Python host: lint + import smoke test against the published auroraview wheel.
 py-check:
@@ -28,4 +42,4 @@ py-check:
 sync-examples checkout:
     python scripts/sync_examples.py {{checkout}}
 
-check: build lint py-check
+check: build lint py-check check-pack

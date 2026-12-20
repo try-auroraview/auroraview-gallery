@@ -1,0 +1,35 @@
+[auroraview]
+release = "https://github.com/try-auroraview/auroraview/releases/download/auroraview-v0.5.19"
+
+[auroraview.wheels.windows-x64]
+file = "auroraview-0.5.19-cp38-abi3-win_amd64.whl"
+sha256 = "52f3ba54245d24de324f9567d88c21bd337e59cff8ca6670dec9f900534396a6"
+
+[auroraview.wheels.linux-x64]
+file = "auroraview-0.5.19-cp38-abi3-linux_x86_64.whl"
+sha256 = "7d4960139b91a568eaaeb9f93d4909ba24f158d69015e277e248e04b915abf61"
+
+[auroraview.wheels.macos]
+file = "auroraview-0.5.19-cp38-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl"
+sha256 = "3e54cb23ddf221f6896805aa89a726c930f12e1c7cfc63a40ff694f17e6de3dc"
+
+[auroraview.cli.windows-x64]
+file = "auroraview-cli-0.5.19-x86_64-pc-windows-msvc.zip"
+sha256 = "4fc779e290749a1543bc0c0ad3e72ee207e435d2935f5a3c05991f406b9bc0fa"
+
+[auroraview.cli.linux-x64]
+file = "auroraview-cli-0.5.19-x86_64-unknown-linux-gnu.tar.gz"
+sha256 = "6b52f3a463a9bc4e9cb7bd8ef7d451e56841eff6b836469c4dc4e440ca981f08"
+
+[auroraview.cli.macos-arm64]
+file = "auroraview-cli-0.5.19-aarch64-apple-darwin.tar.gz"
+sha256 = "f628f19bf3c931ebb432b01bd13accbace3dd9b772382ed988d07d29d21f1a49"
+
+[auroraview.cli.macos-x64]
+file = "auroraview-cli-0.5.19-x86_64-apple-darwin.tar.gz"
+sha256 = "3f6cf5cb59200a7989ad7318cf73793e78c7f65e352b91bba5005c1647236980"
+
+[ai]
+url = "https://github.com/try-auroraview/auroraview-ai/archive/7ddfac076d513b00eaca60cea26404cff7ad5c93.tar.gz"
+sha256 = "4fc7108c4ae9daba033380fe3c3153ed562e57147af12183f09f909d91b6f000"
+project = "auroraview-ai-7ddfac076d513b00eaca60cea26404cff7ad5c93/packages/auroraview-ai"

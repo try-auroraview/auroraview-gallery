@@ -40,28 +40,16 @@ For frontend iteration with hot reload, run `npm run dev` in one shell and
 `python main.py` in another; the host loads `dist/` and Vite serves the dev
 server independently.
 
-## Platform support
+## Development and packaged dependencies
 
-The Python host currently installs on **Windows and macOS only**. Linux wheels
-exist from AuroraView 0.5.13 onwards, but PyPI is still serving 0.5.11, which
-has `win_amd64` and `macosx` wheels and no Linux build — so
-`pip install -r requirements.txt` has nothing to resolve on Linux today. This is
-a publication lag, not a platform limit: once 0.5.13+ reaches PyPI, Linux works.
+The development host uses the PyPI wheel in `requirements.txt`. CI checks its
+imports on Windows with AI absent. To develop the AI panel locally, set
+`AURORAVIEW_AI_SRC` to `packages/auroraview-ai/src` in an
+[auroraview-ai](https://github.com/try-auroraview/auroraview-ai) checkout and
+install its dependencies. The frontend consumes the npm SDK in `package-lock.json`.
 
-The frontend builds anywhere. CI builds it on Linux and runs the Python host job
-on Windows so it exercises a platform the current PyPI release actually supports.
-
-## Relationship to the framework
-
-Gallery depends on AuroraView through published packages only:
-
-- **Python** — [`auroraview`](https://pypi.org/project/auroraview/) from PyPI.
-- **Frontend** — [`@auroraview/sdk`](https://www.npmjs.com/package/@auroraview/sdk) from npm.
-
-Nothing here reaches outside this repository for source. The AI Agent sidebar is
-the one exception: `auroraview-ai` is not published yet, so that panel stays
-disabled unless you point `AURORAVIEW_AI_SRC` at a local framework checkout.
-Both `backend/__init__.py` and `main.py` handle the missing import gracefully.
+The packaged host uses the CLI and Python wheel from the same Core release
+and builds AI from a pinned source archive. See [Standalone packaging](#standalone-packaging).
 
 ## The vendored `examples/` directory
 
@@ -82,18 +70,40 @@ python scripts/sync_examples.py /path/to/auroraview
 
 The script reports what changed and records the upstream commit it synced from.
 
-## Known gap: packing
+## Standalone packaging
 
-`auroraview.pack.toml` is carried over from the framework repo, but Gallery
-cannot pack itself yet. The `pack` command lives in the Rust `auroraview-cli`,
-which is published as a downloadable binary on every
-[AuroraView release](https://github.com/try-auroraview/auroraview/releases) for
-Windows, Linux and macOS — but it has no install path yet (no package-manager
-channel and no `vx` recipe), so Gallery has no supported way to obtain it. The
-`auroraview` command on PyPI is only a WebView launcher and has no `pack`
-subcommand.
+Run these commands in this repository with vx. The build tools use Python
+3.11.15. A cold build needs network access for the tools and dependencies.
 
-What is missing is an installer, not the binary. See
+```bash
+vx just check-pack
+vx just install
+vx just build
+vx just pack
+vx just verify-pack
+```
+
+`check-pack` runs offline contract tests with the build interpreter. It needs
+no frontend build, Core checkout, AI checkout or release binaries.
+`pack` consumes the current `dist/`. It checks SHA-256 for the CLI, wheel
+and AI source in `upstream.toml`, including cached files in `.gallery-build/`.
+The AI build uses `requirements-ai-build.txt`. The staged Python install uses
+`requirements-pack.txt` and both local wheels with hash checking and binary-only
+installation. To refresh a lock, use its matching input file. For example,
+run `vx uv pip compile requirements-pack.in -o requirements-pack.txt --python-version 3.11 --universal --generate-hashes --no-header --no-annotate`.
+
+The CLI inspects the packed backend, native module, AI, runtime and sample files
+without launching Gallery. Archives in `pack-output/` use Gallery's version and
+the Core target triple. Windows CI stores the ZIP and `receipt.json` separately.
+Put both in `pack-output/` on the same platform and run `vx just verify-pack`
+offline to compare the receipt with the checked-out locks and the hashes of
+the archive and sole executable. The receipt is unsigned.
+
+Only Windows x64 has a packaging job. Linux x64 and macOS ARM64 still need
+native builds and runtime checks. On macOS Intel the locked cryptography
+release has no compatible wheel. A verified native wheel is needed before
+binary-only installation can succeed. Core still owns distribution. Track the
+remaining work in
 [issue #2](https://github.com/try-auroraview/auroraview-gallery/issues/2).
 
 ## Known debt
