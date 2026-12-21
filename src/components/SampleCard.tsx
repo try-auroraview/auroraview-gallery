@@ -1,4 +1,6 @@
 import { cn } from '../lib/utils';
+import { AgentIconButton } from '@auroraview/agent-ui/collapsible';
+import { sourceLabels } from '../lib/sourceLabels';
 import type { Sample } from '../hooks/useAuroraView';
 import type { Tag } from '../data/samples';
 import * as Icons from 'lucide-react';
@@ -66,18 +68,24 @@ const tagStyles: Record<Tag, { bg: string; text: string; border: string }> = {
 };
 
 export function SampleCard({ sample, onViewSource, onRun }: SampleCardProps) {
+  const labels = sourceLabels();
   const Icon = iconMap[sample.icon] || Icons.Circle;
   const gradient = iconGradients[sample.icon] || 'from-gray-500 to-gray-600';
 
   return (
-    <div 
+    <div
       className={cn(
-        "relative bg-card border border-border rounded-xl p-4",
+        "gallery-sample relative bg-card border border-border rounded-xl p-4",
         "card-shadow gradient-border",
         "flex items-center gap-4 transition-all cursor-pointer group",
         "hover:border-primary/40"
       )}
-      onClick={() => onViewSource(sample.id)}
+      onClick={event => {
+        // The card and the keyboard-accessible source button share one opener.
+        event.currentTarget.querySelector<HTMLButtonElement>('.gallery-view-source')
+          ?.focus({ preventScroll: true });
+        onViewSource(sample.id);
+      }}
     >
       {/* Icon with gradient */}
       <div className={cn(
@@ -117,30 +125,16 @@ export function SampleCard({ sample, onViewSource, onRun }: SampleCardProps) {
       </div>
 
       {/* Actions */}
-      <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-all duration-200">
-        <button
-          onClick={(e) => { e.stopPropagation(); onViewSource(sample.id); }}
-          className={cn(
-            "w-9 h-9 rounded-lg flex items-center justify-center transition-all",
-            "bg-muted/50 text-muted-foreground",
-            "hover:bg-accent hover:text-foreground hover:scale-105"
-          )}
-          title="View Source"
-        >
-          <Icons.Code className="w-4 h-4" />
-        </button>
-        <button
-          onClick={(e) => { e.stopPropagation(); onRun(sample.id); }}
-          className={cn(
-            "w-9 h-9 rounded-lg flex items-center justify-center transition-all",
-            "bg-primary/20 text-primary",
-            "hover:bg-primary hover:text-primary-foreground hover:scale-105",
-            "hover:shadow-lg hover:shadow-primary/25"
-          )}
-          title="Run Demo"
-        >
-          <Icons.Play className="w-4 h-4 fill-current" />
-        </button>
+      <div className="gallery-sample-actions flex gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 motion-safe:transition-opacity">
+        <AgentIconButton className="gallery-view-source" icon={<Icons.Code size={16} />}
+          title={labels.view} label={`${labels.view} · ${sample.title}`} aria-haspopup="dialog"
+          size="md" />
+        <AgentIconButton className="gallery-run-sample" icon={<Icons.Play size={16} fill="currentColor" />}
+          title={labels.run} label={`${labels.run} · ${sample.title}`}
+          onClick={event => {
+            event.stopPropagation();
+            onRun(sample.id);
+          }} size="md" />
       </div>
     </div>
   );

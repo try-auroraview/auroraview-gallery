@@ -1,212 +1,152 @@
 import { useEffect, useRef, useState } from 'react';
-import { cn } from '../lib/utils';
-import * as Icons from 'lucide-react';
+import { AgentDialog } from '@auroraview/agent-ui/overlays';
+import { AgentIconButton, AgentStatusDot } from '@auroraview/agent-ui/collapsible';
+import { Check, Copy, Play, RotateCw } from 'lucide-react';
 import hljs from 'highlight.js/lib/core';
 import python from 'highlight.js/lib/languages/python';
+import type { Sample } from '../hooks/useAuroraView';
+import { sourceLabels } from '../lib/sourceLabels';
 
-// Register Python language
 hljs.registerLanguage('python', python);
 
 interface SourceModalProps {
-  isOpen: boolean;
-  title: string;
-  source: string;
+  sample: Pick<Sample, 'id' | 'title' | 'source_file'>;
+  getSource?: (sampleId: string) => Promise<string>;
   onClose: () => void;
-  onCopy: () => void;
-  onRun: () => void;
+  onRun: (sampleId: string) => void;
 }
 
-export function SourceModal({ isOpen, title, source, onClose, onCopy, onRun }: SourceModalProps) {
-  const codeRef = useRef<HTMLElement>(null);
-  const [copied, setCopied] = useState(false);
+type SourceState =
+  | { kind: 'loading' | 'failed' | 'empty' }
+  | { kind: 'ready'; source: string; lines: number };
 
+function PythonSource({ source, lines }: { source: string; lines: number }) {
+  const code = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (isOpen && codeRef.current && source) {
-      // Reset any previous highlighting
-      codeRef.current.removeAttribute('data-highlighted');
-      codeRef.current.className = 'language-python';
-      codeRef.current.textContent = source;
-      hljs.highlightElement(codeRef.current);
+    const element = code.current;
+    if (!element) return;
+    // Highlight a disposable text node. Clipboard data always comes from the original string.
+    element.textContent = source;
+    element.removeAttribute('data-highlighted');
+    try {
+      hljs.highlightElement(element);
+    } catch {
+      element.textContent = source;
     }
-  }, [isOpen, source]);
-
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (isOpen) {
-      document.addEventListener('keydown', handleEscape);
-      return () => document.removeEventListener('keydown', handleEscape);
-    }
-  }, [isOpen, onClose]);
-
-  const handleCopy = () => {
-    onCopy();
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  if (!isOpen) return null;
-
-  // Split source into lines for line numbers
-  const lines = source.split('\n');
+  }, [source]);
 
   return (
-    <div
-      className={cn(
-        "fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm",
-        isOpen ? "flex" : "hidden"
-      )}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className="bg-[#1e1e1e] border border-[#3c3c3c] rounded-xl w-[90%] max-w-5xl max-h-[85vh] flex flex-col shadow-2xl">
-        {/* Header - IDE style title bar */}
-        <div className="flex items-center justify-between px-4 py-3 bg-[#252526] border-b border-[#3c3c3c] rounded-t-xl">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-full bg-[#ff5f57]" />
-              <div className="w-3 h-3 rounded-full bg-[#febc2e]" />
-              <div className="w-3 h-3 rounded-full bg-[#28c840]" />
-            </div>
-            <div className="flex items-center gap-2 text-[#cccccc]">
-              <Icons.FileCode className="w-4 h-4 text-[#519aba]" />
-              <span className="text-sm font-medium">{title}</span>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#858585] hover:bg-[#3c3c3c] hover:text-[#cccccc] transition-all"
-          >
-            <Icons.X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Code content with line numbers */}
-        <div className="flex-1 overflow-auto bg-[#1e1e1e]">
-          <div className="flex min-h-full">
-            {/* Line numbers */}
-            <div className="flex-shrink-0 py-4 px-3 text-right select-none bg-[#1e1e1e] border-r border-[#3c3c3c]">
-              {lines.map((_, i) => (
-                <div key={i} className="text-xs leading-6 text-[#858585] font-mono">
-                  {i + 1}
-                </div>
-              ))}
-            </div>
-            {/* Code */}
-            <pre className="flex-1 m-0 p-4 overflow-x-auto">
-              <code ref={codeRef} className="language-python text-sm leading-6 font-mono">
-                {source}
-              </code>
-            </pre>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between px-4 py-3 bg-[#252526] border-t border-[#3c3c3c] rounded-b-xl">
-          <div className="text-xs text-[#858585]">
-            {lines.length} lines • Python
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={handleCopy}
-              className={cn(
-                "px-4 py-2 rounded-lg text-sm font-medium transition-all",
-                "flex items-center gap-2 bg-[#3c3c3c] border border-[#4c4c4c] text-[#cccccc]",
-                "hover:bg-[#4c4c4c]"
-              )}
-            >
-              {copied ? (
-                <>
-                  <Icons.Check className="w-4 h-4 text-green-400" /> Copied!
-                </>
-              ) : (
-                <>
-                  <Icons.Copy className="w-4 h-4" /> Copy
-                </>
-              )}
-            </button>
-            <button
-              onClick={onRun}
-              className={cn(
-                "px-4 py-2 rounded-lg text-sm font-medium transition-all",
-                "flex items-center gap-2 bg-[#0e639c] text-white",
-                "hover:bg-[#1177bb]"
-              )}
-            >
-              <Icons.Play className="w-4 h-4 fill-current" /> Run Demo
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* VS Code Dark+ theme styles */}
-      <style>{`
-        .hljs {
-          background: transparent !important;
-          color: #d4d4d4 !important;
-        }
-        .hljs-keyword {
-          color: #569cd6 !important;
-        }
-        .hljs-built_in {
-          color: #4ec9b0 !important;
-        }
-        .hljs-type {
-          color: #4ec9b0 !important;
-        }
-        .hljs-literal {
-          color: #569cd6 !important;
-        }
-        .hljs-number {
-          color: #b5cea8 !important;
-        }
-        .hljs-string {
-          color: #ce9178 !important;
-        }
-        .hljs-comment {
-          color: #6a9955 !important;
-          font-style: italic;
-        }
-        .hljs-doctag {
-          color: #608b4e !important;
-        }
-        .hljs-function {
-          color: #dcdcaa !important;
-        }
-        .hljs-title {
-          color: #dcdcaa !important;
-        }
-        .hljs-title.function_ {
-          color: #dcdcaa !important;
-        }
-        .hljs-params {
-          color: #9cdcfe !important;
-        }
-        .hljs-variable {
-          color: #9cdcfe !important;
-        }
-        .hljs-class .hljs-title {
-          color: #4ec9b0 !important;
-        }
-        .hljs-attr {
-          color: #9cdcfe !important;
-        }
-        .hljs-meta {
-          color: #c586c0 !important;
-        }
-        .hljs-decorator {
-          color: #dcdcaa !important;
-        }
-        .hljs-symbol {
-          color: #d4d4d4 !important;
-        }
-        .hljs-operator {
-          color: #d4d4d4 !important;
-        }
-        .hljs-punctuation {
-          color: #d4d4d4 !important;
-        }
-      `}</style>
+    <div className="gallery-source-code" tabIndex={0} role="region" aria-label="Python">
+      <pre aria-hidden="true">{Array.from({ length: lines }, (_, i) => i + 1).join('\n')}</pre>
+      <pre><code ref={code} className="language-python" /></pre>
     </div>
+  );
+}
+
+function SourceActions({ source, lines, onRun }: { source: string; lines: number; onRun: () => void }) {
+  const labels = sourceLabels();
+  const [copy, setCopy] = useState<'copy' | 'copying' | 'copied' | 'copyError'>('copy');
+  useEffect(() => {
+    if (copy !== 'copied') return;
+    const timer = window.setTimeout(() => setCopy('copy'), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copy]);
+
+  async function copySource() {
+    if (copy === 'copying') return;
+    setCopy('copying');
+    try {
+      await navigator.clipboard.writeText(source);
+      setCopy('copied');
+    } catch {
+      setCopy('copyError');
+    }
+  }
+
+  return (
+    <>
+      <span className="gallery-source-info" role="status">
+        <AgentStatusDot tone={copy === 'copyError' ? 'danger' : copy === 'copied' ? 'success' : 'info'} />
+        {copy === 'copy' ? `Python · ${labels.lines(lines)}` : labels[copy]}
+      </span>
+      <AgentIconButton
+        label={labels.copy}
+        title={copy === 'copied' ? labels.copied : labels.copy}
+        icon={copy === 'copied' ? <Check size={16} /> : <Copy size={16} />}
+        aria-disabled={copy === 'copying'}
+        onClick={copySource}
+        size="md"
+        variant="subtle"
+      />
+      <AgentIconButton label={labels.run} icon={<Play size={15} />} onClick={onRun}
+        showLabel size="md" variant="solid" />
+    </>
+  );
+}
+
+export function SourceModal({ sample, getSource, onClose, onRun }: SourceModalProps) {
+  const labels = sourceLabels();
+  const [state, setState] = useState<SourceState>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const { id, title, source_file: file } = sample;
+
+  useEffect(() => {
+    if (!getSource) return;
+    let current = true;
+    const load = async () => {
+      // Strict Mode may dispose this effect before the host request starts.
+      await Promise.resolve();
+      if (!current) return;
+      try {
+        const source = await getSource(id);
+        if (!current) return;
+        // api.get_source also reports missing samples/files as exact single-line comments.
+        if (typeof source !== 'string' || source === `# Sample not found: ${id}`
+          || source === `# Source file not found: ${file}`) {
+          setState({ kind: 'failed' });
+        } else if (!source.trim()) {
+          setState({ kind: 'empty' });
+        } else {
+          setState({ kind: 'ready', source, lines: source.split(/\r\n?|\n/).length });
+        }
+      } catch {
+        if (current) setState({ kind: 'failed' });
+      }
+    };
+    void load();
+    return () => { current = false; };
+  }, [id, file, getSource, attempt]);
+
+  const preview = getSource ? state : { kind: 'unavailable' as const };
+  function retry() {
+    setState({ kind: 'loading' });
+    setAttempt(value => value + 1);
+  }
+
+  return (
+    <AgentDialog open size="lg" title={title} description={file}
+      closeLabel={labels.close} onClose={onClose} className="gallery-source"
+      footer={preview.kind === 'ready' && (
+        <SourceActions source={preview.source} lines={preview.lines} onRun={() => {
+          // Release the focus trap before Gallery opens its dependency dialog or console.
+          onClose();
+          onRun(id);
+        }} />
+      )}>
+      {preview.kind === 'ready' ? (
+        <PythonSource source={preview.source} lines={preview.lines} />
+      ) : (
+        <div className="gallery-source-state">
+          <p role={preview.kind === 'failed' ? 'alert' : 'status'}>
+            <AgentStatusDot tone={preview.kind === 'failed' ? 'danger' : 'info'} />
+            {labels[preview.kind]}
+          </p>
+          {(preview.kind === 'failed' || preview.kind === 'empty') && (
+            <AgentIconButton icon={<RotateCw size={15} />} label={labels.retry} showLabel
+              onClick={retry} variant="subtle" size="md" />
+          )}
+        </div>
+      )}
+    </AgentDialog>
   );
 }

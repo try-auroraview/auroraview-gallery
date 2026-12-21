@@ -1,0 +1,132 @@
+/* Keep the Gallery palette at the boundary of the two Agent UI style entries. */
+.gallery-sample {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  container: gallery-sample / inline-size;
+}
+.gallery-sample-actions {
+  --av-agent-muted: var(--color-muted-foreground);
+  --av-agent-text: var(--color-foreground);
+  --av-agent-hover: var(--color-accent);
+  --av-agent-link: var(--color-ring);
+}
+
+.gallery-sample-actions .gallery-view-source {
+  background: var(--color-muted);
+}
+.gallery-sample-actions .gallery-run-sample {
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+.gallery-sample-actions .gallery-run-sample:hover:not(:disabled) {
+  color: var(--color-primary-foreground);
+  background: var(--color-primary);
+}
+
+.gallery-source.av-agent-dialog {
+  --av-agent-overlay-bg: #1e1e1e;
+  --av-agent-surface-elevated: #252526;
+  --av-agent-border: #3c3c3c;
+  --av-agent-card-bg: #383838;
+  --av-agent-text: #f1f5f9;
+  --av-agent-muted: #b2c4d9;
+  --av-agent-accent: #0e639c;
+  --av-agent-accent-text: white;
+  --av-agent-link: var(--dcc-focus, #78e2fe);
+  --av-agent-focus-border: var(--av-agent-link);
+  max-width: 64rem;
+  min-width: 0;
+  container: gallery-source / inline-size;
+}
+.gallery-source .av-agent-overlay-header {
+  background: var(--av-agent-surface-elevated);
+}
+.gallery-source :is(.av-agent-overlay-title, .av-agent-overlay-description) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gallery-source .av-agent-overlay-body {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gallery-source-info, .gallery-source-state p {
+  display: flex;
+  align-items: center;
+  gap: var(--dcc-space-8, 8px);
+  color: var(--av-agent-muted);
+  font-size: var(--dcc-type-12, 12px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.gallery-source-info {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.gallery-source-state {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 8rem;
+  gap: var(--dcc-space-12, 12px);
+  padding: var(--dcc-space-16, 16px);
+}
+.gallery-source-state p { font-size: var(--dcc-type-14, 14px); }
+.gallery-source-code {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  tab-size: 4;
+}
+.gallery-source-code:focus-visible {
+  outline: 2px solid var(--av-agent-link);
+  outline-offset: -2px;
+}
+.gallery-source-code pre {
+  margin: 0;
+  white-space: pre;
+  padding: var(--dcc-space-12, 12px);
+  font: var(--dcc-type-14, 14px)/var(--dcc-leading-16, 24px) var(--font-mono, monospace);
+  color: #d4d4d4;
+}
+.gallery-source-code pre[aria-hidden] {
+  position: sticky;
+  left: 0;
+  background: var(--av-agent-overlay-bg);
+  border-right: 1px solid var(--av-agent-border);
+  font-variant-numeric: tabular-nums;
+  color: #9b9b9b;
+  text-align: right;
+  user-select: none;
+}
+.gallery-source-code code { display: block; font: inherit; user-select: text; }
+.gallery-source-code :is(.hljs-keyword, .hljs-built_in) { color: #71b6ed; }
+.gallery-source-code :is(.hljs-string, .hljs-regexp) { color: #ce9178; }
+.gallery-source-code :is(.hljs-number, .hljs-literal) { color: #b5cea8; }
+.gallery-source-code .hljs-comment { color: #88b579; }
+.gallery-source-code .hljs-title { color: #dcdcaa; }
+.gallery-source-code :is(.hljs-params, .hljs-variable, .hljs-attr) { color: #9cdcfe; }
+.gallery-source-code .hljs-title.class_ { color: #4ec9b0; }
+.gallery-source-code .hljs-meta { color: #c586c0; }
+
+@container gallery-source (max-width: 22rem) {
+  .gallery-source-info { flex-basis: 100%; }
+  .gallery-source-code pre { padding-inline: var(--dcc-space-8, 8px); }
+  .gallery-source .av-agent-overlay-footer { padding: var(--dcc-space-8, 8px); }
+}
+@container gallery-sample (max-width: 17rem) {
+  .gallery-sample-actions { flex-direction: column; }
+}
+@media (pointer: coarse), (hover: none) {
+  .gallery-sample-actions { opacity: 1; flex-wrap: wrap; }
+  .gallery-source button, .gallery-sample-actions button {
+    min-width: var(--dcc-target, 44px);
+    min-height: var(--dcc-target, 44px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery-source button, .gallery-sample, .gallery-sample::before, .gallery-sample * { transition: none; }
+}

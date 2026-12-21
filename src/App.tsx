@@ -67,10 +67,7 @@ function App() {
   })();
 
   const [activeCategory, setActiveCategory] = useState<string | null>(initialCategory);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalTitle, setModalTitle] = useState('');
-  const [modalSource, setModalSource] = useState('');
-  const [currentSampleId, setCurrentSampleId] = useState<string | null>(null);
+  const [sourceSample, setSourceSample] = useState<Sample | null>(null);
   const [toast, setToast] = useState({ visible: false, message: '', type: 'success' as 'success' | 'error' });
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTags, setSelectedTags] = useState<Set<Tag>>(new Set());
@@ -393,26 +390,9 @@ function App() {
     }, 100);
   }, []);
 
-  const handleViewSource = useCallback(async (sampleId: string) => {
-    const sample = getSampleById(sampleId);
-    if (!sample) return;
-
-    setCurrentSampleId(sampleId);
-    setModalTitle(`${sample.title} - Source Code`);
-
-    if (isReady) {
-      try {
-        const source = await getSource(sampleId);
-        setModalSource(source);
-      } catch {
-        setModalSource(`# Failed to load source for: ${sampleId}`);
-      }
-    } else {
-      // Fallback for development without AuroraView
-      setModalSource(`# Source code for: ${sample.source_file}\n# (AuroraView bridge not available)`);
-    }
-    setModalOpen(true);
-  }, [isReady, getSource, getSampleById]);
+  const handleViewSource = useCallback((sampleId: string) => {
+    setSourceSample(getSampleById(sampleId) ?? null);
+  }, [getSampleById]);
 
   const handleRun = useCallback(async (sampleId: string) => {
     if (isReady) {
@@ -505,15 +485,6 @@ function App() {
       }
     }
   }, [isReady, killProcess, showToast]);
-
-  const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(modalSource);
-      showToast('Copied to clipboard!');
-    } catch {
-      showToast('Failed to copy', 'error');
-    }
-  }, [modalSource, showToast]);
 
   const handleOpenUrl = useCallback(async (url: string) => {
     if (isReady) {
@@ -1091,14 +1062,15 @@ function App() {
         </main>
       </SplitLayout>
 
-      <SourceModal
-        isOpen={modalOpen}
-        title={modalTitle}
-        source={modalSource}
-        onClose={() => setModalOpen(false)}
-        onCopy={handleCopy}
-        onRun={() => currentSampleId && handleRun(currentSampleId)}
-      />
+      {sourceSample && (
+        <SourceModal
+          key={`${sourceSample.id}:${isReady}`}
+          sample={sourceSample}
+          getSource={isReady ? getSource : undefined}
+          onClose={() => setSourceSample(null)}
+          onRun={handleRun}
+        />
+      )}
 
       <SettingsModal
         isOpen={settingsOpen}
