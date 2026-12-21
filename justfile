@@ -15,6 +15,9 @@ dev:
 build: typecheck
     {{node}} node_modules/vite/bin/vite.js build
 
+test-source:
+    {{node}} node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.app.json --test tests/source-preview.test.tsx
+
 # Contract checks use only the build interpreter and tracked files.
 check-pack:
     {{python}} -m unittest discover -s tests -p "test_pack*.py" -v
@@ -30,7 +33,7 @@ smoke-packed:
     {{python}} -m scripts.smoke_packed
 
 lint:
-    npm run lint
+    {{node}} node_modules/eslint/bin/eslint.js .
 
 typecheck:
     {{node}} node_modules/typescript/bin/tsc -b
@@ -45,4 +48,4 @@ py-check:
 sync-examples checkout:
     python scripts/sync_examples.py {{checkout}}
 
-check: build lint py-check check-pack
+check: build lint test-source py-check check-pack
