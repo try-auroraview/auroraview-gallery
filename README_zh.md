@@ -92,11 +92,13 @@ Windows CI 分开保存 ZIP 与 `receipt.json`。在相同平台将两者放入 
 运行 `vx just verify-pack` 即可离线比对当前锁文件、归档及包内唯一可执行文件的摘要。
 这项检查只能验证一致性，无法证明来源可信。
 
-CI 在 Windows x64、Linux x64 和 macOS 的两种架构上打包并校验归档。Linux 和 macOS
-还会运行 `vx just smoke-packed`，从已校验的 tar.gz 解出程序，在临时目录实际启动。
-Linux CI 使用 Xvfb 和独立的 D-Bus 会话。测试检查后端注册、前端请求示例列表后收到的
-非空响应，以及随后的心跳。结束时清理进程组，只保留 `pack-output/smoke.json`。
-这项测试不验收界面显示效果。Windows CI 只校验 ZIP。
+Windows x64、Linux x64 和两种 macOS 架构都会执行 `vx just smoke-packed`。
+测试从校验后的归档中解出程序，在临时目录启动，检查接口注册、示例请求与非空响应的 ID
+是否匹配，以及后续心跳。Linux CI 使用 Xvfb 和独立的 D-Bus 会话。
+`pack-output/smoke.json` 只保留测试结论。界面显示需要另行实机验收。
+
+启动宿主时先注册 AI 接口。打开面板才读取模型列表和配置信息。
+即使没有配置模型服务，用户仍可浏览示例。
 
 Intel macOS 没有对应的 cryptography 预编译包。打包脚本校验 `upstream.toml` 中的源码归档及其在运行时锁文件中的摘要，
 再用 `requirements-intel-build.txt` 固定的构建依赖和静态 OpenSSL 编译。安装运行时仍只接受带摘要的二进制包。

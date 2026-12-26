@@ -69,6 +69,15 @@ jobs:
           path: dist
       - run: vx just pack
       - run: vx just verify-pack
+      - name: Launch packed Gallery smoke test (Windows)
+        run: vx just smoke-packed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gallery-smoke-x86_64-pc-windows-msvc
+          path: pack-output/smoke.json
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: gallery-package-x86_64-pc-windows-msvc
@@ -197,7 +206,7 @@ jobs:
           pip install -r requirements.txt ruff pytest
 
       - name: Check packed registration and dependency events
-        run: python -m pytest -q tests/test_dependency_api.py tests/test_service.py
+        run: python -m pytest -q tests/test_dependency_api.py tests/test_service.py tests/test_optional_ai.py
 
       - name: Ruff
         run: |

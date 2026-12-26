@@ -31,7 +31,6 @@ def test_gallery_startup_registers_service_handlers(monkeypatch):
         monkeypatch.setattr(child_manager, "_manager", None)
         monkeypatch.setattr(child_manager.ChildWindowManager, "start", MagicMock(return_value=0))
         gallery.PluginManager = MagicMock()
-        gallery.register_ai_apis = None  # Optional providers are outside startup.
         with patch.object(packed_module, "run_api_server") as server:
             gallery.run_gallery()
         server.assert_called_once()
@@ -41,6 +40,8 @@ def test_gallery_startup_registers_service_handlers(monkeypatch):
             assert {
                 "api.get_samples",
                 "api.get_categories",
+                "ai.get_models",
+                "ai.chat",
                 "api.run_sample",
                 "api.launch_example_as_child",
                 "features.get_bookmarks",

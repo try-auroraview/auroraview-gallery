@@ -45,7 +45,7 @@ typecheck:
     {{node}} node_modules/typescript/bin/tsc -b
 
 test-host:
-    vx uv run --no-project --python 3.11 --with-requirements requirements.txt --with pytest -m pytest -q tests/test_dependency_api.py tests/test_service.py
+    vx uv run --no-project --python 3.11 --with-requirements requirements.txt --with pytest -m pytest -q tests/test_dependency_api.py tests/test_service.py tests/test_optional_ai.py
 
 # Python host: lint + import smoke test against the published auroraview wheel.
 py-check:

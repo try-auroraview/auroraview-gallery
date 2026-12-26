@@ -57,9 +57,11 @@ test('Gallery and AI use the installed client and clean up their own subscriptio
     await act(async () => { root.render(<React.StrictMode><Consumer /></React.StrictMode>); });
     const { gallery, assistant } = state.current!;
     assert.ok(gallery.isReady && assistant.isReady);
-    assert.equal(assistant.currentModel, 'test-model');
     assert.deepEqual(await gallery.getSamples(), [{ id: 'hello' }]);
-    assert.deepEqual(calls, ['ai.get_models', 'ai.get_api_keys', 'ai.get_tools', 'ai.get_config', 'api.get_samples']);
+    assert.deepEqual(calls, ['api.get_samples']);
+    await act(async () => { assistant.setIsOpen(true); });
+    assert.equal(state.current?.assistant.currentModel, 'test-model');
+    assert.deepEqual(calls, ['api.get_samples', 'ai.get_models', 'ai.get_api_keys', 'ai.get_tools', 'ai.get_config']);
     assert.equal(emitter.handlerCount(event), 2);
     await act(async () => {
       window.auroraview!.trigger('agui:text_message_start', { message_id: 'one' });

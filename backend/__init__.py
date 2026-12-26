@@ -53,16 +53,7 @@ from .features_api import (
     get_notification_manager,
 )
 
-try:
-    from .ai_api import (
-        register_ai_apis,
-        get_ai_agent,
-        cleanup_ai_agent,
-    )
-except ImportError:
-    register_ai_apis = None  # type: ignore[assignment]
-    get_ai_agent = None  # type: ignore[assignment]
-    cleanup_ai_agent = None  # type: ignore[assignment]
+from .ai_api import cleanup_ai_agent, get_ai_agent, register_ai_apis
 from .telemetry_api import (
     register_telemetry_apis,
 )

@@ -104,12 +104,16 @@ offline to compare the receipt with the checked-out locks and the hashes of
 the archive and sole executable. The receipt is unsigned.
 
 CI builds and verifies archives on Windows x64, Linux x64 and both macOS architectures.
-On Linux and macOS, `vx just smoke-packed` also launches the executable
-from the verified tarball in a temporary directory. Linux CI uses Xvfb and
-a D-Bus session. The test requires registered backend handlers, a nonempty
-reply to the frontend's sample request and a subsequent heartbeat. It stops
-the process group and retains only `pack-output/smoke.json`. This checks
-startup without assessing the rendered UI. Windows CI only verifies the ZIP.
+On all four platforms, `vx just smoke-packed` runs the executable from the
+verified archive in a temporary directory. Linux CI uses Xvfb and a private
+D-Bus session. The test checks registration, a nonempty response to the sample
+request with the matching request ID, and a subsequent heartbeat. The report
+in `pack-output/smoke.json` contains no raw IPC data. Rendering needs a separate
+interactive check.
+
+The host registers its AI routes without importing optional model providers.
+Opening the AI panel requests the model list and configuration. Only a configured
+provider can start a chat. The sample browser works without a provider.
 
 On Intel macOS, the packer builds the missing cryptography wheel using the
 source archive in `upstream.toml`, the same source hash as the runtime lock,

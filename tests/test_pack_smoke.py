@@ -7,6 +7,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -35,6 +36,8 @@ class StartupTests(unittest.TestCase):
 
     def test_rejects_incomplete_startup(self):
         for failure in (
+            "ERROR [Rust] Python backend ready timeout after 30s, showing error page",
+            "INFO [Rust] PythonCrash: Error page displayed successfully",
             READY.replace("4 handlers", "0 handlers"),
             "ERROR Python ready signal timeout",
             "Fatal Python error: init_fs_encoding",
@@ -66,6 +69,32 @@ class StartupTests(unittest.TestCase):
                     smoke.launch(path, smoke.Startup(), timeout=0)
                 stop.assert_called_once_with(spawn.return_value)
                 self.assertEqual(spawn.call_args.kwargs["env"]["RUST_LOG"], "debug")
+
+    def test_windows_runs_only_the_verified_zip_contents(self):
+        target = "windows-x64"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = root / gallery.gallery_archive(target)
+            name = "auroraview-gallery.exe"
+            dest = root / "fresh"
+            dest.mkdir()
+            (root / name).write_bytes(b"unverified build")
+            with zipfile.ZipFile(archive, "w") as bundle:
+                bundle.writestr(name, b"verified")
+            receipt = {
+                **gallery.locked_inputs(target),
+                "archive": {"file": archive.name, "sha256": gallery.sha256(archive)},
+                "executable": {"file": name, "sha256": hashlib.sha256(b"verified").hexdigest()},
+            }
+            path = root / "receipt.json"
+            path.write_text(json.dumps(receipt))
+            exe = smoke.unpack(root, target, dest)
+            self.assertEqual(exe.read_bytes(), b"verified")
+            receipt["archive"]["sha256"] = "0" * 64
+            path.write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(SystemExit, "archive"):
+                smoke.unpack(root, target, dest)
+            self.assertEqual(exe.read_bytes(), b"verified")
 
     def test_smoke_extracts_only_verified_executable_with_execute_bit(self):
         target = "linux-x64"
