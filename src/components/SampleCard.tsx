@@ -75,10 +75,8 @@ export function SampleCard({ sample, onViewSource, onRun }: SampleCardProps) {
   return (
     <div
       className={cn(
-        "gallery-sample relative bg-card border border-border rounded-xl p-4",
-        "card-shadow gradient-border",
-        "flex items-center gap-4 transition-all cursor-pointer group",
-        "hover:border-primary/40"
+        "gallery-sample relative",
+        "flex items-center cursor-pointer group",
       )}
       onClick={event => {
         // The card and the keyboard-accessible source button share one opener.
@@ -89,7 +87,7 @@ export function SampleCard({ sample, onViewSource, onRun }: SampleCardProps) {
     >
       {/* Icon with gradient */}
       <div className={cn(
-        "w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0",
+        "av-sample-icon w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0",
         "bg-gradient-to-br shadow-lg",
         gradient
       )}>
@@ -105,7 +103,7 @@ export function SampleCard({ sample, onViewSource, onRun }: SampleCardProps) {
           {sample.description}
         </div>
         {sample.tags && sample.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mt-2">
+          <div className="av-sample-tags flex flex-wrap gap-1.5 mt-2">
             {sample.tags.slice(0, 3).map((tag) => {
               const style = tagStyles[tag as Tag] || { bg: 'bg-muted', text: 'text-muted-foreground', border: 'border-border' };
               return (
@@ -125,9 +123,9 @@ export function SampleCard({ sample, onViewSource, onRun }: SampleCardProps) {
       </div>
 
       {/* Actions */}
-      <div className="gallery-sample-actions flex gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 motion-safe:transition-opacity">
+      <div className="gallery-sample-actions flex gap-1">
         <AgentIconButton className="gallery-view-source" icon={<Icons.Code size={16} />}
-          title={labels.view} label={`${labels.view} · ${sample.title}`} aria-haspopup="dialog"
+          title={labels.view} label={`${labels.view} · ${sample.title}`} aria-description={labels.preview}
           onClick={event => {
             event.stopPropagation();
             event.currentTarget.focus({ preventScroll: true });

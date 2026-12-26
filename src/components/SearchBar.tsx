@@ -8,10 +8,11 @@ interface SearchBarProps {
 
 export function SearchBar({ value, onChange }: SearchBarProps) {
   return (
-    <div className="relative mb-4">
+    <div className="av-search">
       <Icons.Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
       <input
         type="text"
+        aria-label="Search samples"
         placeholder="Search samples..."
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -25,6 +26,7 @@ export function SearchBar({ value, onChange }: SearchBarProps) {
       />
       {value && (
         <button
+          aria-label="Clear search"
           onClick={() => onChange('')}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
         >
