@@ -1,0 +1,2 @@
+# The release job verifies receipts from Windows, Linux and macOS on one host.
+requirements-*.txt text eol=lf

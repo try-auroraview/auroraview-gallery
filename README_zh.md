@@ -42,7 +42,9 @@ python main.py
 开发宿主使用 `requirements.txt` 指定的 PyPI wheel。CI 在 Windows 上检查未安装 AI 时的宿主导入。
 开发 AI 面板时，将 `AURORAVIEW_AI_SRC` 指向
 [auroraview-ai](https://github.com/try-auroraview/auroraview-ai) 仓库中的
-`packages/auroraview-ai/src`，并安装其依赖。前端继续使用 `package-lock.json` 锁定的 npm SDK。
+`packages/auroraview-ai/src`，并安装其依赖。示例列表和 AI 面板共用 `@auroraview/sdk/react`。
+`package-lock.json` 固定了 npm 版本和文件摘要。运行 `vx just test-sdk` 可检查两个入口能否共用已安装的客户端，
+并验证关闭面板后能否正确取消消息订阅。宿主负责原生通信和授权，界面只接收有明确接口的客户端。
 
 打包宿主使用同一 Core 发布版的 CLI 和 Python wheel，并从固定提交的归档构建 AI。
 详见[独立打包](#独立打包)。
@@ -90,15 +92,21 @@ Windows CI 分开保存 ZIP 与 `receipt.json`。在相同平台将两者放入 
 运行 `vx just verify-pack` 即可离线比对当前锁文件、归档及包内唯一可执行文件的摘要。
 这项检查只能验证一致性，无法证明来源可信。
 
-CI 在 Windows x64、Linux x64 和 macOS ARM64 上打包并校验归档。Linux 和 macOS ARM64
+CI 在 Windows x64、Linux x64 和 macOS 的两种架构上打包并校验归档。Linux 和 macOS
 还会运行 `vx just smoke-packed`，从已校验的 tar.gz 解出程序，在临时目录实际启动。
 Linux CI 使用 Xvfb 和独立的 D-Bus 会话。测试检查后端注册、前端请求示例列表后收到的
 非空响应，以及随后的心跳。结束时清理进程组，只保留 `pack-output/smoke.json`。
 这项测试不验收界面显示效果。Windows CI 只校验 ZIP。
 
-macOS Intel 缺少锁定版本的 cryptography wheel。当前安装策略只允许经校验的二进制包，
-因此该平台暂不加入打包矩阵。
-发布仍由 Core 负责，进度见 [议题 #2](https://github.com/try-auroraview/auroraview-gallery/issues/2)。
+Intel macOS 没有对应的 cryptography 预编译包。打包脚本校验 `upstream.toml` 中的源码归档及其在运行时锁文件中的摘要，
+再用 `requirements-intel-build.txt` 固定的构建依赖和静态 OpenSSL 编译。安装运行时仍只接受带摘要的二进制包。
+
+## 独立发布
+
+Gallery 自行管理发布包。CLI 和宿主 wheel 取自 `upstream.toml` 指定的同一套完整 Core 发布产物，
+升级时同步更新 `requirements.txt`。Web SDK 版本独立维护。
+维护者创建与 Gallery 清单一致的 `gallery-vX.Y.Z` 标签后，CI 会重新构建并验证全部四个平台的包。
+所有归档及对应清单通过校验后，才会生成带 `SHA256SUMS` 的发布草稿，供维护者确认发布。
 
 ## 已知债务
 

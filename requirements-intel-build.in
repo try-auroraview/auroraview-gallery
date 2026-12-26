@@ -1,0 +1,4 @@
+# Isolated build dependencies for the missing Intel macOS wheel.
+maturin>=1.14.1,<2
+cffi==2.1.1
+setuptools!=74.0.0,!=74.1.0,!=74.1.1,!=74.1.2

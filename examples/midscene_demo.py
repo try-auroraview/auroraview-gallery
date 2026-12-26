@@ -352,10 +352,10 @@ async def demo_gallery_testing():
 
     # Check if Gallery is built
     project_root = Path(__file__).parent.parent
-    gallery_dist = project_root / "gallery" / "dist" / "index.html"
+    gallery_dist = project_root / "dist" / "index.html"
 
     if not gallery_dist.exists():
-        print("Gallery not built. Run 'just gallery-build' first.")
+        print("Gallery not built. Run 'vx just build' first.")
         print("Skipping Gallery demo.")
         return
 
@@ -393,7 +393,7 @@ async def demo_gallery_testing():
             window.dispatchEvent(new CustomEvent('auroraviewready'));
         """)
 
-        await page.goto(f"file://{gallery_dist}")
+        await page.goto(gallery_dist.resolve().as_uri())
         await page.wait_for_timeout(1500)
 
         async with MidsceneAgent(page) as agent:

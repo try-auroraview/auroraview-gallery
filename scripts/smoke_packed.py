@@ -128,7 +128,7 @@ def launch(executable: Path, startup: Startup, timeout: float = 120) -> None:
 
 def main() -> None:
     target = gallery.host_target()
-    if target not in ("linux-x64", "macos-arm64"):
+    if target not in ("linux-x64", "macos-arm64", "macos-x64"):
         raise SystemExit(f"No Unix startup test configured for {target}")
     startup = Startup()
     started = time.monotonic()
