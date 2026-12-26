@@ -46,26 +46,23 @@ export function useAIAgent() {
   // Ref for current streaming message
   const streamingMessageIdRef = useRef<string | null>(null);
 
-  // Load initial data when ready
+  // Keep optional provider setup off the initial Gallery request path.
   useEffect(() => {
-    if (!isReady || !client) return;
+    if (!isOpen || !isReady || !client) return;
+    let active = true;
 
     const loadInitialData = async () => {
       try {
-        // Load models
-        const models = await client.call<AIModel[]>('ai.get_models');
+        const [models, keys, toolsList, config] = await Promise.all([
+          client.call<AIModel[]>('ai.get_models'),
+          client.call<AIApiKeysStatus>('ai.get_api_keys'),
+          client.call<AITool[]>('ai.get_tools'),
+          client.call<AIConfig>('ai.get_config'),
+        ]);
+        if (!active) return;
         setAvailableModels(models);
-
-        // Load API key status
-        const keys = await client.call<AIApiKeysStatus>('ai.get_api_keys');
         setApiKeys(keys);
-
-        // Load tools
-        const toolsList = await client.call<AITool[]>('ai.get_tools');
         setTools(toolsList);
-
-        // Load config to get current model
-        const config = await client.call<AIConfig>('ai.get_config');
         setCurrentModel(config.model);
       } catch (err) {
         console.error('[AI Agent] Failed to load initial data:', err);
@@ -73,7 +70,8 @@ export function useAIAgent() {
     };
 
     loadInitialData();
-  }, [isReady, client]);
+    return () => { active = false; };
+  }, [isOpen, isReady, client]);
 
   // Ref to track streaming content for use in event handlers
   const streamingContentRef = useRef<string>('');

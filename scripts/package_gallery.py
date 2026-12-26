@@ -27,6 +27,23 @@ PACK_MANIFEST = "auroraview.pack.toml"
 REQUIREMENTS = "pack-requirements.txt"
 PACK_LOCK = ROOT / "requirements-pack.txt"
 AI_BUILD_LOCK = ROOT / "requirements-ai-build.txt"
+INTEL_BUILD_LOCK = ROOT / "requirements-intel-build.txt"
+# Locked dependency closure of packaging, PyYAML and HTTPX on Python 3.11.
+# The CLI still resolves this subset with --require-hashes for every platform.
+STARTUP_PACKAGES = frozenset(
+    {
+        "auroraview",
+        "anyio",
+        "certifi",
+        "h11",
+        "httpcore",
+        "httpx",
+        "idna",
+        "packaging",
+        "pyyaml",
+        "typing-extensions",
+    }
+)
 
 
 def sha256(path: Path) -> str:
@@ -101,9 +118,54 @@ def build_ai(stage: Path) -> Path:
     return wheel
 
 
-def prepare_requirements(stage: Path, wheel: Path, ai: Path) -> Path:
+def build_intel_wheel(stage: Path) -> Path:
+    """Build the missing macOS x86_64 wheel from the locked source distribution."""
+    spec = LOCK["macos_intel"]["cryptography"]
+    archive = download(spec["url"], spec["sha256"])
+    with TemporaryDirectory(dir=BUILD, prefix="intel-") as temporary:
+        source = Path(temporary)
+        with tarfile.open(archive, "r:gz") as bundle:
+            bundle.extractall(source, filter="data")
+        run(
+            "vx",
+            "uv",
+            "build",
+            "--python",
+            sys.executable,
+            "--wheel",
+            "--require-hashes",
+            "--build-constraints",
+            INTEL_BUILD_LOCK,
+            "--out-dir",
+            stage,
+            source / archive.name.removesuffix(".tar.gz"),
+        )
+    (wheel,) = stage.glob("cryptography-*-macosx_*_x86_64.whl")
+    return wheel
+
+
+def intel_requirements(locked: str, wheel: Path) -> str:
+    spec = LOCK["macos_intel"]["cryptography"]
+    name = spec["url"].rsplit("/", 1)[1].removesuffix(".tar.gz")
+    version = name.removeprefix("cryptography-")
+    if not wheel.name.startswith(name + "-") or not wheel.name.endswith("_x86_64.whl"):
+        raise ValueError("Unexpected Intel cryptography wheel")
+    lines = locked.replace("\\\n", "").splitlines()
+    (entry,) = [line for line in lines if line.startswith("cryptography==")]
+    if (
+        not entry.startswith(f"cryptography=={version} ")
+        or "--hash=sha256:" + spec["sha256"] not in entry.split()
+    ):
+        raise ValueError("Intel source differs from the dependency lock")
+    lines[lines.index(entry)] = f"cryptography @ {wheel.as_uri()} --hash=sha256:{sha256(wheel)}"
+    return "\n".join(lines)
+
+
+def prepare_requirements(stage: Path, wheel: Path, ai: Path, intel: Path | None = None) -> Path:
     requirements = stage / REQUIREMENTS
     locked = PACK_LOCK.read_text(encoding="utf-8")
+    if intel is not None:
+        locked = intel_requirements(locked, intel)
     requirements.write_text(
         f"{locked.rstrip()}\n"
         f"auroraview @ {wheel.as_uri()} --hash=sha256:{sha256(wheel)}\n"
@@ -111,6 +173,91 @@ def prepare_requirements(stage: Path, wheel: Path, ai: Path) -> Path:
         encoding="utf-8",
     )
     return requirements
+
+
+def startup_requirements(locked: str) -> str:
+    """Retain the complete pins and hashes for dependencies needed at launch."""
+    entries = {}
+    for line in locked.replace("\\\n", "").splitlines():
+        name = re.split(r"[= ]", line, maxsplit=1)[0]
+        if name in STARTUP_PACKAGES:
+            if name in entries or "--hash=sha256:" not in line:
+                raise ValueError(f"Invalid startup pin for {name}")
+            entries[name] = line
+    if missing := STARTUP_PACKAGES - entries.keys():
+        raise ValueError(f"Missing startup pins: {sorted(missing)}")
+    return "\n".join(entries.values()) + "\n"
+
+
+def provider_archive(packages: Path, archive: Path) -> str:
+    """Pack installed providers once instead of extracting thousands of files on launch."""
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for path in sorted(packages.rglob("*")):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(packages)
+            top = relative.parts[0]
+            if top in {"bin", "Scripts", "auroraview"} or top.startswith("auroraview-"):
+                continue
+            if "__pycache__" in relative.parts or path.name == "direct_url.json":
+                continue
+            bundle.write(path, relative.as_posix())
+    with zipfile.ZipFile(archive) as bundle:
+        for name in ("auroraview_ai", "pydantic_ai", "openai", "anthropic", "google/genai"):
+            bundle.getinfo(f"{name}/__init__.py")
+        if bundle.testzip():
+            raise ValueError("Corrupt provider bundle")
+    return sha256(archive)
+
+
+def stage_providers(stage: Path) -> str:
+    """Resolve the full offline environment, then leave only startup dependencies in the CLI."""
+    requirements = stage / REQUIREMENTS
+    startup = startup_requirements(requirements.read_text(encoding="utf-8"))
+    with TemporaryDirectory(dir=BUILD, prefix="providers-") as temporary:
+        packages = Path(temporary) / "site"
+        run(
+            "vx",
+            "uv",
+            "pip",
+            "install",
+            "--python",
+            sys.executable,
+            "--target",
+            packages,
+            "--link-mode",
+            "copy",
+            "--require-hashes",
+            "--only-binary",
+            ":all:",
+            "-r",
+            requirements,
+        )
+        archive = stage / "providers/runtime.zip"
+        digest = provider_archive(packages, archive)
+        # Test the actual archived providers without importing from a developer environment.
+        probe = Path(temporary) / "probe"
+        probe.mkdir()
+        shutil.copyfile(archive, probe / archive.name)
+        run(
+            sys.executable,
+            "-I",
+            "-B",
+            "-S",
+            "-c",
+            "import sys; from pathlib import Path; sys.path.insert(0,sys.argv[1]); "
+            "from ai_runtime import materialize; "
+            "sys.path.insert(0,str(materialize(Path(sys.argv[2]), sys.argv[3]))); "
+            "import anthropic, openai, google.genai, auroraview_ai; "
+            "assert auroraview_ai.AVAILABLE_MODELS",
+            ROOT / "backend",
+            probe / archive.name,
+            digest,
+        )
+    (stage / "backend/_provider_manifest.py").write_text(f'SHA256 = "{digest}"\n', encoding="utf-8")
+    requirements.write_text(startup, encoding="utf-8")
+    return digest
 
 
 def release_cli(archive: Path, stage: Path, executable: str) -> Path:
@@ -144,8 +291,9 @@ def check_inspection(report: str, native: str) -> None:
         "python/site-packages/auroraview/__init__.py",
         "python/site-packages/auroraview/core/packed.py",
         f"python/site-packages/auroraview/{native}",
-        "python/site-packages/auroraview_ai/__init__.py",
-        "python/site-packages/pydantic_ai/__init__.py",
+        "python/backend/ai_runtime.py",
+        "python/backend/_provider_manifest.py",
+        "resources/providers/runtime.zip",
         "python_runtime.tar.gz",
         "resources/examples/backend_session.py",
     }
@@ -177,13 +325,34 @@ def wheel_for(target: str) -> dict:
     return CORE["wheels"]["macos" if target.startswith("macos-") else target]
 
 
+def sdk_input(manifest: dict, packages: dict) -> dict:
+    name = "@auroraview/sdk"
+    version = manifest["dependencies"][name]
+    sdk = packages["node_modules/" + name]
+    if (
+        not re.fullmatch(r"\d+\.\d+\.\d+", version)
+        or packages[""]["dependencies"][name] != version
+        or sdk["version"] != version
+        or sdk["resolved"] != f"https://registry.npmjs.org/{name}/-/sdk-{version}.tgz"
+        or not re.fullmatch(r"sha512-[A-Za-z0-9+/]{86}==", sdk["integrity"])
+    ):
+        raise ValueError("Gallery requires one exact, integrity-locked Web SDK release")
+    return {key: sdk[key] for key in ("version", "resolved", "integrity")}
+
+
 def locked_inputs(target: str) -> dict:
-    sdk = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))["packages"][
-        "node_modules/@auroraview/sdk"
-    ]
+    manifest = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    packages = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+    native = {}
+    if target == "macos-x64":
+        native = {
+            "intel_source": LOCK["macos_intel"]["cryptography"],
+            "intel_build_requirements_sha256": sha256(INTEL_BUILD_LOCK),
+        }
     return {
         "target": target,
-        "sdk": {key: sdk[key] for key in ("version", "resolved", "integrity")},
+        "sdk": sdk_input(manifest, packages),
+        **native,
         "auroraview_release": CORE["release"],
         "auroraview_wheel": wheel_for(target),
         "auroraview_cli": CORE["cli"][target],
@@ -201,6 +370,7 @@ def pack(stage: Path, target: str, ai: Path) -> None:
     for filename in ("main.py", PACK_MANIFEST):
         shutil.copyfile(ROOT / filename, stage / filename)
 
+    provider_sha256 = stage_providers(stage)
     cli_asset = release_asset(CORE["cli"][target])
     extension = ".exe" if target == "windows-x64" else ""
     cli = release_cli(cli_asset, stage, f"auroraview-cli{extension}")
@@ -230,6 +400,7 @@ def pack(stage: Path, target: str, ai: Path) -> None:
     receipt = {
         **locked_inputs(target),
         "ai_wheel": {"file": ai.name, "sha256": sha256(ai)},
+        "provider_archive_sha256": provider_sha256,
         "executable": {"file": executable, "sha256": sha256(out / executable)},
         "archive": {"file": artifact.name, "sha256": sha256(artifact)},
     }
@@ -284,7 +455,8 @@ def main() -> None:
     with TemporaryDirectory(dir=BUILD, prefix="stage-") as temp:
         stage = Path(temp)
         ai = build_ai(stage)
-        prepare_requirements(stage, wheel, ai)
+        intel = build_intel_wheel(stage) if target == "macos-x64" else None
+        prepare_requirements(stage, wheel, ai, intel)
         pack(stage, target, ai)
 
 

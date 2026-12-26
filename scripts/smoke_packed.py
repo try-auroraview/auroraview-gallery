@@ -1,4 +1,4 @@
-"""Run the verified Unix Gallery archive and check its native IPC startup."""
+"""Run the verified Gallery archive and check its native IPC startup."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ import signal
 import subprocess
 import tarfile
 import time
-from contextlib import suppress
+import zipfile
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -34,6 +35,8 @@ class Startup:
             "ModuleNotFoundError",
             "ImportError:",
             "Python ready signal timeout",
+            "Python backend ready timeout",
+            "PythonCrash: Error page",
             "pong timeout",
             "Python process exited",
         ):
@@ -70,6 +73,12 @@ class Startup:
 
 def unpack(output: Path, target: str, folder: Path) -> Path:
     gallery.verify_package(output, target)
+    if target == "windows-x64":
+        executable = folder / "auroraview-gallery.exe"
+        with zipfile.ZipFile(output / gallery.gallery_archive(target)) as archive:
+            with archive.open(executable.name) as src, executable.open("xb") as dest:
+                shutil.copyfileobj(src, dest)
+        return executable
     executable = folder / "auroraview-gallery"
     with tarfile.open(output / gallery.gallery_archive(target), "r:gz") as archive:
         member = archive.getmember(executable.name)
@@ -82,6 +91,13 @@ def unpack(output: Path, target: str, folder: Path) -> Path:
 
 
 def stop_group(process: subprocess.Popen) -> None:
+    if os.name == "nt":
+        # The native process owns the Python stdin pipe. Terminating this
+        # exact handle closes the pipe and the packed API server exits on EOF.
+        if process.poll() is None:
+            process.terminate()
+        process.wait(timeout=10)
+        return
     # The Python backend and WebKit helpers may outlive a failed parent.
     with suppress(ProcessLookupError):
         os.killpg(process.pid, signal.SIGTERM)
@@ -92,11 +108,34 @@ def stop_group(process: subprocess.Popen) -> None:
     process.wait(timeout=5)
 
 
+@contextmanager
+def smoke_directory():
+    """Wait for Windows helpers to release inherited output and WebView2 files."""
+    folder = TemporaryDirectory(prefix="gallery-smoke-")
+    try:
+        yield Path(folder.name)
+    finally:
+        deadline = time.monotonic() + 20
+        while True:
+            try:
+                folder.cleanup()
+                break
+            except OSError as exc:
+                if (
+                    getattr(exc, "winerror", None) not in (5, 32, 145)
+                    or time.monotonic() >= deadline
+                ):
+                    raise
+                time.sleep(0.25)
+
+
 def launch(executable: Path, startup: Startup, timeout: float = 120) -> None:
     # Read only complete records from this invocation. Raw IPC can contain
     # private data, so keep it inside the temporary directory.
     log = executable.parent / "startup.log"
     env = {**os.environ, "RUST_LOG": "debug", "AURORAVIEW_GALLERY_RUST_TELEMETRY_DISABLED": "1"}
+    if os.name == "nt":
+        env["WEBVIEW2_USER_DATA_FOLDER"] = str(executable.parent / "webview-profile")
     with log.open("wb") as writer, log.open("rb") as reader:
         process = subprocess.Popen(
             [str(executable)],
@@ -105,7 +144,7 @@ def launch(executable: Path, startup: Startup, timeout: float = 120) -> None:
             stdin=subprocess.DEVNULL,
             stdout=writer,
             stderr=writer,
-            start_new_session=True,
+            start_new_session=os.name != "nt",
         )
         try:
             deadline = time.monotonic() + timeout
@@ -128,14 +167,12 @@ def launch(executable: Path, startup: Startup, timeout: float = 120) -> None:
 
 def main() -> None:
     target = gallery.host_target()
-    if target not in ("linux-x64", "macos-arm64"):
-        raise SystemExit(f"No Unix startup test configured for {target}")
     startup = Startup()
     started = time.monotonic()
     report = {"target": target, "passed": False}
     try:
-        with TemporaryDirectory(prefix="gallery-smoke-") as temp:
-            executable = unpack(gallery.OUTPUT, target, Path(temp))
+        with smoke_directory() as temp:
+            executable = unpack(gallery.OUTPUT, target, temp)
             report["sha256"] = gallery.sha256(executable)
             launch(executable, startup)
         report["passed"] = True

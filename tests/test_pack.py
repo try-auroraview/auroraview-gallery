@@ -14,6 +14,48 @@ from scripts import package_gallery as gallery
 
 
 class PackInputs(unittest.TestCase):
+    def test_sdk_pin_matches_the_packaged_client(self):
+        manifest = json.loads((gallery.ROOT / "package.json").read_text())
+        packages = json.loads((gallery.ROOT / "package-lock.json").read_text())["packages"]
+        sdk = gallery.sdk_input(manifest, packages)
+        self.assertEqual(sdk, gallery.locked_inputs("windows-x64")["sdk"])
+        for spec in ("^" + sdk["version"], "file:../sdk", "0.0.1"):
+            with self.subTest(spec=spec), self.assertRaisesRegex(ValueError, "Web SDK"):
+                manifest["dependencies"]["@auroraview/sdk"] = spec
+                gallery.sdk_input(manifest, packages)
+        manifest["dependencies"]["@auroraview/sdk"] = sdk["version"]
+        for field in ("resolved", "integrity", "version"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "Web SDK"):
+                changed = dict(packages)
+                changed["node_modules/@auroraview/sdk"] = {**sdk, field: "other"}
+                gallery.sdk_input(manifest, changed)
+
+    def test_intel_wheel_replaces_only_the_verified_source_pin(self):
+        source = gallery.LOCK["macos_intel"]["cryptography"]
+        locked = gallery.PACK_LOCK.read_text()
+        name = source["url"].rsplit("/", 1)[1].removesuffix(".tar.gz")
+        with tempfile.TemporaryDirectory(prefix="intel wheel ") as tmp:
+            wheel = Path(tmp) / f"{name}-cp311-abi3-macosx_10_12_x86_64.whl"
+            wheel.write_bytes(b"local wheel")
+            converted = gallery.intel_requirements(locked, wheel)
+            self.assertIn(
+                f"cryptography @ {wheel.as_uri()} --hash=sha256:{gallery.sha256(wheel)}", converted
+            )
+            self.assertEqual(
+                [line for line in converted.splitlines() if not line.startswith("cryptography ")],
+                [
+                    line
+                    for line in locked.replace("\\\n", "").splitlines()
+                    if not line.startswith("cryptography==")
+                ],
+            )
+            with self.assertRaisesRegex(ValueError, "dependency lock"):
+                gallery.intel_requirements(locked.replace(source["sha256"], "wrong"), wheel)
+            with self.assertRaisesRegex(ValueError, "Intel cryptography"):
+                gallery.intel_requirements(locked, Path("wrong-version.whl"))
+        self.assertIn("intel_source", gallery.locked_inputs("macos-x64"))
+        self.assertNotIn("intel_source", gallery.locked_inputs("macos-arm64"))
+
     def test_release_targets(self):
         core = gallery.LOCK["auroraview"]
         self.assertRegex(
@@ -22,6 +64,9 @@ class PackInputs(unittest.TestCase):
             r"auroraview-v\d+\.\d+\.\d+$",
         )
         version = core["release"].rsplit("-v", 1)[1]
+        self.assertIn(
+            "auroraview==" + version, (gallery.ROOT / "requirements.txt").read_text().splitlines()
+        )
         targets = {
             "windows-x64": "x86_64-pc-windows-msvc.zip",
             "linux-x64": "x86_64-unknown-linux-gnu.tar.gz",
@@ -74,6 +119,14 @@ class PackInputs(unittest.TestCase):
         self.assertIn("PYTHONHOME", backend["isolation"]["clear_env"])
         self.assertTrue(backend["pip_via_vx_only"])
         self.assertEqual(backend["include_paths"], ["."])
+        self.assertTrue(
+            any(
+                rule["source"] == "providers/*.zip"
+                and rule["dest"] == "resources/providers"
+                and not rule["preserve_structure"]
+                for rule in manifest["hooks"]["collect"]
+            )
+        )
         self.assertIn(gallery.REQUIREMENTS, backend["exclude"])
         self.assertEqual(
             backend["packages"],
@@ -81,7 +134,7 @@ class PackInputs(unittest.TestCase):
         )
 
     def test_all_dependencies_have_hashes(self):
-        for lock in (gallery.AI_BUILD_LOCK, gallery.PACK_LOCK):
+        for lock in (gallery.AI_BUILD_LOCK, gallery.INTEL_BUILD_LOCK, gallery.PACK_LOCK):
             lines = lock.read_text(encoding="utf-8").replace("\\\n", "").splitlines()
             self.assertTrue(lines)
             for line in lines:
@@ -131,13 +184,22 @@ class PackOutput(unittest.TestCase):
   python/site-packages/auroraview/__init__.py (24.38 KB)
   python/site-packages/auroraview/core/packed.py (15.47 KB)
   python/site-packages/auroraview/_core.pyd (12.84 MB)
-  python/site-packages/auroraview_ai/__init__.py (1.24 KB)
-  python/site-packages/pydantic_ai/__init__.py (8.42 KB)
+  python/backend/ai_runtime.py (2.8 KB)
+  python/backend/_provider_manifest.py (76 B)
+  resources/providers/runtime.zip (18.37 MB)
   python_runtime.tar.gz (46.37 MB)
   resources/examples/backend_session.py (2.17 KB)
 """
         gallery.check_inspection(report, "_core.pyd")
-        for name in ("main:run_gallery", "Standalone", "_core.pyd", "python/main.py", "index.html"):
+        for name in (
+            "main:run_gallery",
+            "Standalone",
+            "_core.pyd",
+            "python/main.py",
+            "index.html",
+            "_provider_manifest.py",
+            "providers/runtime.zip",
+        ):
             with self.subTest(name=name), self.assertRaises(SystemExit):
                 gallery.check_inspection(report.replace(name, name + ".bak"), "_core.pyd")
 

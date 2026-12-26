@@ -46,7 +46,11 @@ The development host uses the PyPI wheel in `requirements.txt`. CI checks its
 imports on Windows with AI absent. To develop the AI panel locally, set
 `AURORAVIEW_AI_SRC` to `packages/auroraview-ai/src` in an
 [auroraview-ai](https://github.com/try-auroraview/auroraview-ai) checkout and
-install its dependencies. The frontend consumes the npm SDK in `package-lock.json`.
+install its dependencies. The sample browser and the AI panel both import `@auroraview/sdk/react`.
+Use the exact npm release and integrity in `package-lock.json`. Run `vx just test-sdk` to
+exercise both hooks against the installed client, including stream cleanup.
+The host supplies the native bridge and controls authorization. UI packages
+should receive a typed client and never gain a general-purpose command proxy.
 
 The packaged host uses the CLI and Python wheel from the same Core release
 and builds AI from a pinned source archive. See [Standalone packaging](#standalone-packaging).
@@ -99,18 +103,35 @@ Put both in `pack-output/` on the same platform and run `vx just verify-pack`
 offline to compare the receipt with the checked-out locks and the hashes of
 the archive and sole executable. The receipt is unsigned.
 
-CI builds and verifies archives on Windows x64, Linux x64 and macOS ARM64.
-On Linux and macOS ARM64, `vx just smoke-packed` also launches the executable
-from the verified tarball in a temporary directory. Linux CI uses Xvfb and
-a D-Bus session. The test requires registered backend handlers, a nonempty
-reply to the frontend's sample request and a subsequent heartbeat. It stops
-the process group and retains only `pack-output/smoke.json`. This checks
-startup without assessing the rendered UI. Windows CI only verifies the ZIP.
+CI builds and verifies archives on Windows x64, Linux x64 and both macOS architectures.
+On all four platforms, `vx just smoke-packed` runs the executable from the
+verified archive in a temporary directory. Linux CI uses Xvfb and a private
+D-Bus session. The test checks registration, a nonempty response to the sample
+request with the matching request ID, and a subsequent heartbeat. The report
+in `pack-output/smoke.json` contains no raw IPC data. Rendering needs a separate
+interactive check.
 
-Intel macOS is excluded because the locked cryptography release has no
-compatible wheel. Binary-only installation needs a verified native wheel.
-Core still owns distribution. Track the remaining work in
-[issue #2](https://github.com/try-auroraview/auroraview-gallery/issues/2).
+The startup path contains the native host, packaging, PyYAML and HTTPX with
+their locked dependencies. The packer tests the full AI environment in an
+isolated interpreter and stores it in a single offline resource. Opening the
+AI panel verifies its SHA-256 and extracts it once into the app cache. No
+download or system Python installation is needed. The sample browser works
+without model credentials.
+
+On Intel macOS, the packer builds the missing cryptography wheel using the
+source archive in `upstream.toml`, the same source hash as the runtime lock,
+the build constraints in `requirements-intel-build.txt` and static OpenSSL.
+Only the resulting hashed wheel enters the binary-only runtime installation.
+
+## Release ownership
+
+Gallery owns its packages. The matching CLI and host wheels come from the
+latest complete Core asset set in `upstream.toml`. Update those files and
+`requirements.txt` together. Keep the Web SDK independent of Core versioning.
+A maintainer-created `gallery-vX.Y.Z` tag matching the Gallery manifest runs
+all package checks. Only a complete set of four verified archives can produce
+a draft with per-platform receipts and `SHA256SUMS`. Publishing the draft
+remains a separate maintainer decision.
 
 ## Known debt
 

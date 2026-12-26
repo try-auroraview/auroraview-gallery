@@ -18,6 +18,9 @@ build: typecheck
 test-source:
     {{node}} node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.app.json --test tests/source-preview.test.tsx
 
+test-sdk:
+    {{node}} node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.app.json --test tests/shared-sdk.test.tsx
+
 # Contract checks use only the build interpreter and tracked files.
 check-pack:
     {{python}} -m unittest discover -s tests -p "test_pack*.py" -v
@@ -29,6 +32,9 @@ pack:
 verify-pack:
     {{python}} scripts/package_gallery.py --verify
 
+prepare-release:
+    {{python}} -m scripts.prepare_release
+
 smoke-packed:
     {{python}} -m scripts.smoke_packed
 
@@ -37,6 +43,9 @@ lint:
 
 typecheck:
     {{node}} node_modules/typescript/bin/tsc -b
+
+test-host:
+    vx uv run --no-project --python 3.11 --with-requirements requirements.txt --with pytest -m pytest -q tests/test_dependency_api.py tests/test_service.py tests/test_optional_ai.py
 
 # Python host: lint + import smoke test against the published auroraview wheel.
 py-check:
@@ -48,4 +57,4 @@ py-check:
 sync-examples checkout:
     python scripts/sync_examples.py {{checkout}}
 
-check: build lint test-source py-check check-pack
+check: build lint test-source test-sdk py-check test-host check-pack

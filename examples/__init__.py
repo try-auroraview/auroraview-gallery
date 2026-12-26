@@ -4,9 +4,8 @@ This package contains example scripts demonstrating AuroraView usage in various 
 
 Quick Start:
     # Run the interactive gallery
-    python gallery/main.py
-    # or via just:
-    just gallery
+    vx just build
+    vx python main.py
 
     # Or run individual examples
     python examples/simple_decorator.py

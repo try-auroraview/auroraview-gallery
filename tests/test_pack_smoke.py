@@ -7,6 +7,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -20,6 +21,29 @@ REPLY = 'DEBUG Python response: {"id":"av_call_1","ok":true,"result":[{"id":"sam
 
 
 class StartupTests(unittest.TestCase):
+    def test_transient_windows_sharing_violation_does_not_hide_startup_failure(self):
+        locked = PermissionError("file still in use")
+        locked.winerror = 32
+        with patch.object(smoke, "TemporaryDirectory") as folder, patch.object(smoke.time, "sleep"):
+            folder.return_value.name = "isolated"
+            cleanup = folder.return_value.cleanup
+            cleanup.side_effect = [locked, None]
+            with self.assertRaisesRegex(RuntimeError, "startup failed"), smoke.smoke_directory():
+                raise RuntimeError("startup failed")
+            self.assertEqual(cleanup.call_count, 2)
+
+    def test_persistent_directory_lock_is_reported(self):
+        locked = PermissionError("file still in use")
+        locked.winerror = 32
+        with (
+            patch.object(smoke, "TemporaryDirectory") as folder,
+            patch.object(smoke.time, "monotonic", side_effect=[0, 21]),
+        ):
+            folder.return_value.name = "isolated"
+            folder.return_value.cleanup.side_effect = locked
+            with self.assertRaises(PermissionError), smoke.smoke_directory():
+                pass
+
     def test_requires_correlated_response_and_later_heartbeat(self):
         state = smoke.Startup()
         for line in (SAMPLES, REPLY, READY, PONG, SAMPLES, REPLY.replace("av_call_1", "other")):
@@ -35,6 +59,8 @@ class StartupTests(unittest.TestCase):
 
     def test_rejects_incomplete_startup(self):
         for failure in (
+            "ERROR [Rust] Python backend ready timeout after 30s, showing error page",
+            "INFO [Rust] PythonCrash: Error page displayed successfully",
             READY.replace("4 handlers", "0 handlers"),
             "ERROR Python ready signal timeout",
             "Fatal Python error: init_fs_encoding",
@@ -66,6 +92,32 @@ class StartupTests(unittest.TestCase):
                     smoke.launch(path, smoke.Startup(), timeout=0)
                 stop.assert_called_once_with(spawn.return_value)
                 self.assertEqual(spawn.call_args.kwargs["env"]["RUST_LOG"], "debug")
+
+    def test_windows_runs_only_the_verified_zip_contents(self):
+        target = "windows-x64"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = root / gallery.gallery_archive(target)
+            name = "auroraview-gallery.exe"
+            dest = root / "fresh"
+            dest.mkdir()
+            (root / name).write_bytes(b"unverified build")
+            with zipfile.ZipFile(archive, "w") as bundle:
+                bundle.writestr(name, b"verified")
+            receipt = {
+                **gallery.locked_inputs(target),
+                "archive": {"file": archive.name, "sha256": gallery.sha256(archive)},
+                "executable": {"file": name, "sha256": hashlib.sha256(b"verified").hexdigest()},
+            }
+            path = root / "receipt.json"
+            path.write_text(json.dumps(receipt))
+            exe = smoke.unpack(root, target, dest)
+            self.assertEqual(exe.read_bytes(), b"verified")
+            receipt["archive"]["sha256"] = "0" * 64
+            path.write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(SystemExit, "archive"):
+                smoke.unpack(root, target, dest)
+            self.assertEqual(exe.read_bytes(), b"verified")
 
     def test_smoke_extracts_only_verified_executable_with_execute_bit(self):
         target = "linux-x64"

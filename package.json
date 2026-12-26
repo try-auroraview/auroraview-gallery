@@ -18,11 +18,12 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test:source": "tsx --tsconfig tsconfig.app.json --test tests/source-preview.test.tsx"
+    "test:source": "tsx --tsconfig tsconfig.app.json --test tests/source-preview.test.tsx",
+    "test:sdk": "tsx --tsconfig tsconfig.app.json --test tests/shared-sdk.test.tsx"
   },
   "dependencies": {
     "@auroraview/agent-ui": "https://github.com/try-auroraview/auroraview-agent-ui/releases/download/v0.7.0/auroraview-agent-ui-0.7.0.tgz",
-    "@auroraview/sdk": "^0.5.11",
+    "@auroraview/sdk": "0.5.17",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "gsap": "^3.14.2",
