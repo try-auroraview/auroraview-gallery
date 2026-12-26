@@ -97,8 +97,10 @@ Windows x64、Linux x64 和两种 macOS 架构都会执行 `vx just smoke-packed
 是否匹配，以及后续心跳。Linux CI 使用 Xvfb 和独立的 D-Bus 会话。
 `pack-output/smoke.json` 只保留测试结论。界面显示需要另行实机验收。
 
-启动宿主时先注册 AI 接口。打开面板才读取模型列表和配置信息。
-即使没有配置模型服务，用户仍可浏览示例。
+首次启动只加载宿主、packaging、PyYAML、HTTPX 及其锁定依赖。
+打包时会用独立解释器验证完整的 AI 环境，并将它存为一份离线资源。
+打开 AI 面板时校验 SHA-256，再解压到应用缓存。相同版本复用缓存，
+无需联网下载或安装系统 Python。即使没有配置模型服务，用户仍可浏览示例。
 
 Intel macOS 没有对应的 cryptography 预编译包。打包脚本校验 `upstream.toml` 中的源码归档及其在运行时锁文件中的摘要，
 再用 `requirements-intel-build.txt` 固定的构建依赖和静态 OpenSSL 编译。安装运行时仍只接受带摘要的二进制包。

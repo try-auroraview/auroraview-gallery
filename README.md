@@ -111,9 +111,12 @@ request with the matching request ID, and a subsequent heartbeat. The report
 in `pack-output/smoke.json` contains no raw IPC data. Rendering needs a separate
 interactive check.
 
-The host registers its AI routes without importing optional model providers.
-Opening the AI panel requests the model list and configuration. Only a configured
-provider can start a chat. The sample browser works without a provider.
+The startup path contains the native host, packaging, PyYAML and HTTPX with
+their locked dependencies. The packer tests the full AI environment in an
+isolated interpreter and stores it in a single offline resource. Opening the
+AI panel verifies its SHA-256 and extracts it once into the app cache. No
+download or system Python installation is needed. The sample browser works
+without model credentials.
 
 On Intel macOS, the packer builds the missing cryptography wheel using the
 source archive in `upstream.toml`, the same source hash as the runtime lock,

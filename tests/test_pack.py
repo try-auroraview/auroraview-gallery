@@ -119,6 +119,14 @@ class PackInputs(unittest.TestCase):
         self.assertIn("PYTHONHOME", backend["isolation"]["clear_env"])
         self.assertTrue(backend["pip_via_vx_only"])
         self.assertEqual(backend["include_paths"], ["."])
+        self.assertTrue(
+            any(
+                rule["source"] == "providers/*.zip"
+                and rule["dest"] == "resources/providers"
+                and not rule["preserve_structure"]
+                for rule in manifest["hooks"]["collect"]
+            )
+        )
         self.assertIn(gallery.REQUIREMENTS, backend["exclude"])
         self.assertEqual(
             backend["packages"],
@@ -176,13 +184,22 @@ class PackOutput(unittest.TestCase):
   python/site-packages/auroraview/__init__.py (24.38 KB)
   python/site-packages/auroraview/core/packed.py (15.47 KB)
   python/site-packages/auroraview/_core.pyd (12.84 MB)
-  python/site-packages/auroraview_ai/__init__.py (1.24 KB)
-  python/site-packages/pydantic_ai/__init__.py (8.42 KB)
+  python/backend/ai_runtime.py (2.8 KB)
+  python/backend/_provider_manifest.py (76 B)
+  resources/providers/runtime.zip (18.37 MB)
   python_runtime.tar.gz (46.37 MB)
   resources/examples/backend_session.py (2.17 KB)
 """
         gallery.check_inspection(report, "_core.pyd")
-        for name in ("main:run_gallery", "Standalone", "_core.pyd", "python/main.py", "index.html"):
+        for name in (
+            "main:run_gallery",
+            "Standalone",
+            "_core.pyd",
+            "python/main.py",
+            "index.html",
+            "_provider_manifest.py",
+            "providers/runtime.zip",
+        ):
             with self.subTest(name=name), self.assertRaises(SystemExit):
                 gallery.check_inspection(report.replace(name, name + ".bak"), "_core.pyd")
 

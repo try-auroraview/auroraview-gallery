@@ -16,6 +16,8 @@ import sys
 import threading
 from typing import TYPE_CHECKING, Any, Callable
 
+from . import ai_runtime
+
 # Optional development override. Provider imports stay off the startup path.
 _ai_src = os.environ.get("AURORAVIEW_AI_SRC")
 if _ai_src and _ai_src not in sys.path:
@@ -151,6 +153,7 @@ def register_ai_apis(
             if _ai_agent is not None or _ai_agent_error is not None:
                 return _ai_agent
             try:
+                ai_runtime.activate()
                 from auroraview_ai import AgentConfig, AuroraAgent
 
                 config = AgentConfig(model=default_model, system_prompt=SYSTEM_PROMPT)
@@ -318,6 +321,7 @@ def register_ai_apis(
             List of model info dicts
         """
         try:
+            ai_runtime.activate()
             from auroraview_ai import AVAILABLE_MODELS, ProviderType, get_models_for_provider
         except ImportError:
             return []
