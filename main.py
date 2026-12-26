@@ -10,9 +10,8 @@ It demonstrates the full capabilities of AuroraView including:
 - Browser extension bridge for Chrome/Firefox communication
 
 Usage:
-    python gallery/main.py
-    # or via just:
-    just gallery
+    vx just build
+    vx uv run --no-project --with-requirements requirements.txt python main.py
 
 Signed-off-by: Hal Long <hal.long@outlook.com>
 """
@@ -33,12 +32,7 @@ from backend import (
     PROJECT_ROOT,
     get_samples_list,
 )
-
-try:
-    from backend.ai_api import cleanup_ai_agent, register_ai_apis
-except ImportError:
-    register_ai_apis = None  # type: ignore[assignment]
-    cleanup_ai_agent = None  # type: ignore[assignment]
+from backend.ai_api import cleanup_ai_agent, register_ai_apis
 from backend.child_api import register_child_apis
 from backend.child_manager import cleanup_manager as cleanup_child_manager
 from backend.config import DIST_DIR
@@ -91,8 +85,7 @@ def _cleanup_all():
 
     # Cleanup AI agent
     try:
-        if cleanup_ai_agent is not None:
-            cleanup_ai_agent()
+        cleanup_ai_agent()
     except Exception as e:
         print(f"[Gallery] Error cleaning up AI agent: {e}", file=sys.stderr)
 
@@ -150,7 +143,7 @@ def run_gallery():
     if not index_html.exists():
         if not packed_mode:
             print(
-                "[Python] Error: Gallery not built. Run 'just gallery-build' first.",
+                "[Python] Error: Gallery not built. Run 'vx just build' first.",
                 file=sys.stderr,
             )
             print(f"[Python] Expected: {index_html}", file=sys.stderr)
@@ -251,8 +244,7 @@ def run_gallery():
     register_features_api(view)
 
     # Register AI Agent APIs with the unified emit callback
-    if register_ai_apis is not None:
-        register_ai_apis(view, emit_callback=emit_callback)
+    register_ai_apis(view, emit_callback=emit_callback)
 
     # Register telemetry query APIs
     register_telemetry_apis(view)

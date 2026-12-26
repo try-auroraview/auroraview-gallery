@@ -46,26 +46,23 @@ export function useAIAgent() {
   // Ref for current streaming message
   const streamingMessageIdRef = useRef<string | null>(null);
 
-  // Load initial data when ready
+  // Keep optional provider setup off the initial Gallery request path.
   useEffect(() => {
-    if (!isReady || !client) return;
+    if (!isOpen || !isReady || !client) return;
+    let active = true;
 
     const loadInitialData = async () => {
       try {
-        // Load models
-        const models = await client.call<AIModel[]>('ai.get_models');
+        const [models, keys, toolsList, config] = await Promise.all([
+          client.call<AIModel[]>('ai.get_models'),
+          client.call<AIApiKeysStatus>('ai.get_api_keys'),
+          client.call<AITool[]>('ai.get_tools'),
+          client.call<AIConfig>('ai.get_config'),
+        ]);
+        if (!active) return;
         setAvailableModels(models);
-
-        // Load API key status
-        const keys = await client.call<AIApiKeysStatus>('ai.get_api_keys');
         setApiKeys(keys);
-
-        // Load tools
-        const toolsList = await client.call<AITool[]>('ai.get_tools');
         setTools(toolsList);
-
-        // Load config to get current model
-        const config = await client.call<AIConfig>('ai.get_config');
         setCurrentModel(config.model);
       } catch (err) {
         console.error('[AI Agent] Failed to load initial data:', err);
@@ -73,7 +70,8 @@ export function useAIAgent() {
     };
 
     loadInitialData();
-  }, [isReady, client]);
+    return () => { active = false; };
+  }, [isOpen, isReady, client]);
 
   // Ref to track streaming content for use in event handlers
   const streamingContentRef = useRef<string>('');
@@ -185,7 +183,7 @@ export function useAIAgent() {
 
   // Send message
   const sendMessage = useCallback(async (content: string) => {
-    if (!client || !content.trim()) return;
+    if (!isReady || !client || !content.trim()) return;
 
     // Add user message
     const userMessage: AIMessage = {
@@ -224,11 +222,11 @@ export function useAIAgent() {
       setError(err instanceof Error ? err.message : 'Unknown error');
       setIsLoading(false);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   // Send message (non-streaming)
   const sendMessageSync = useCallback(async (content: string) => {
-    if (!client || !content.trim()) return;
+    if (!isReady || !client || !content.trim()) return;
 
     // Add user message
     const userMessage: AIMessage = {
@@ -262,11 +260,11 @@ export function useAIAgent() {
     } finally {
       setIsLoading(false);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   // Change model
   const changeModel = useCallback(async (modelId: string) => {
-    if (!client) return;
+    if (!isReady || !client) return;
 
     try {
       await client.call('ai.set_config', { model: modelId });
@@ -274,11 +272,15 @@ export function useAIAgent() {
     } catch (err) {
       console.error('[AI Agent] Failed to change model:', err);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   // Clear session
   const clearSession = useCallback(async () => {
-    if (!client) return;
+    if (!isReady || !client) {
+      setMessages([]);
+      setError(undefined);
+      return;
+    }
 
     try {
       await client.call('ai.clear_session');
@@ -287,11 +289,11 @@ export function useAIAgent() {
     } catch (err) {
       console.error('[AI Agent] Failed to clear session:', err);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   // Refresh tools
   const refreshTools = useCallback(async () => {
-    if (!client) return;
+    if (!isReady || !client) return;
 
     try {
       await client.call('ai.discover_tools');
@@ -300,7 +302,7 @@ export function useAIAgent() {
     } catch (err) {
       console.error('[AI Agent] Failed to refresh tools:', err);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   return {
     // State

@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['gallery-v*']
   pull_request:
   workflow_dispatch:
 
@@ -31,6 +32,9 @@ jobs:
 
       - name: Test sample source previews
         run: npm run test:source
+
+      - name: Check the shared Web SDK and AI subscriptions
+        run: npm run test:sdk
 
       - name: Lint
         run: npm run lint
@@ -65,6 +69,15 @@ jobs:
           path: dist
       - run: vx just pack
       - run: vx just verify-pack
+      - name: Launch packed Gallery smoke test (Windows)
+        run: vx just smoke-packed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gallery-smoke-x86_64-pc-windows-msvc
+          path: pack-output/smoke.json
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: gallery-package-x86_64-pc-windows-msvc
@@ -82,7 +95,7 @@ jobs:
     name: Standalone package (${{ matrix.target }})
     needs: frontend
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -91,6 +104,8 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - os: macos-15
             target: aarch64-apple-darwin
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
     steps:
       - uses: actions/checkout@v4
         with:
@@ -110,6 +125,33 @@ jobs:
         with:
           name: gallery-dist
           path: dist
+      - name: Configure static OpenSSL for Intel macOS
+        if: matrix.target == 'x86_64-apple-darwin'
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          # cryptography 49+ no longer ships macOS Intel wheels. Build its
+          # extension natively and link OpenSSL statically for offline use.
+          test "$(uname -m)" = x86_64
+          openssl_prefix=$(brew --prefix openssl@3 2>/dev/null || true)
+          if [[ ! -f "$openssl_prefix/lib/libssl.a" || ! -f "$openssl_prefix/lib/libcrypto.a" ]]; then
+            brew install openssl@3
+            openssl_prefix=$(brew --prefix openssl@3)
+          fi
+          if ! command -v pkg-config >/dev/null; then
+            brew install pkg-config
+          fi
+          for library in libssl.a libcrypto.a; do
+            test -f "$openssl_prefix/lib/$library"
+            lipo "$openssl_prefix/lib/$library" -verify_arch x86_64
+          done
+          {
+            echo "OPENSSL_DIR=$openssl_prefix"
+            echo "OPENSSL_STATIC=1"
+            echo "PKG_CONFIG_PATH=$openssl_prefix/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          } >> "$GITHUB_ENV"
+
       - name: Build and inspect package
         run: vx just pack
       - run: vx just verify-pack
@@ -145,7 +187,6 @@ jobs:
 
   python:
     name: Python host
-    # The development host still pins the older PyPI wheel in requirements.txt.
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:
@@ -162,7 +203,10 @@ jobs:
       - name: Install host requirements
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt ruff
+          pip install -r requirements.txt ruff pytest
+
+      - name: Check packed registration and dependency events
+        run: python -m pytest -q tests/test_dependency_api.py tests/test_service.py tests/test_optional_ai.py
 
       - name: Ruff
         run: |
@@ -174,3 +218,34 @@ jobs:
       - name: Backend smoke test
         run: |
           python -c "import sys; sys.path.insert(0, '.'); import backend; n = len(backend.get_samples_list()); print('samples discovered:', n); assert n > 0, 'no samples discovered'"
+
+  release:
+    name: Prepare a verified Gallery release
+    needs: [frontend, python, package-windows, package-unix]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/gallery-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: vx-org/vx@7e21e86914cc70ad3204a426f43745770d0ba378 # v0.9.39
+        with:
+          version: '0.9.39'
+          tools: just python@3.11.15
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-inputs
+          pattern: 'gallery-package-*'
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-inputs
+          pattern: 'gallery-receipt-*'
+      - name: Match all archives and receipts to this tag
+        run: vx just prepare-release
+      - name: Create draft for maintainer review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes release-output/*

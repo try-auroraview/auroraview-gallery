@@ -16,32 +16,37 @@ import sys
 import threading
 from typing import TYPE_CHECKING, Any, Callable
 
-# `auroraview-ai` is an optional extra that is not published to PyPI yet. Point
-# AURORAVIEW_AI_SRC at a local checkout to enable the AI Agent sidebar, e.g.
-#   AURORAVIEW_AI_SRC=/path/to/auroraview/packages/auroraview-ai/src
-# When it is unset this import fails, and both backend/__init__.py and main.py
-# degrade gracefully to a disabled AI panel.
+from . import ai_runtime
+
+# Optional development override. Provider imports stay off the startup path.
 _ai_src = os.environ.get("AURORAVIEW_AI_SRC")
 if _ai_src and _ai_src not in sys.path:
     sys.path.insert(0, _ai_src)
 
-from auroraview_ai import (  # noqa: E402
-    AVAILABLE_MODELS,
-    AgentConfig,
-    AuroraAgent,
-    ProviderType,
-    get_models_for_provider,
-)
-
 if TYPE_CHECKING:
     from auroraview import WebView
+    from auroraview_ai import AuroraAgent
 
 logger = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = """You are an AI assistant integrated into AuroraView Gallery.
+You help users explore and run code examples, understand AuroraView features,
+and provide guidance on WebView development.
+
+Available capabilities:
+- Run Python examples from the gallery
+- Explain code and concepts
+- Help with AuroraView API usage
+- Answer questions about WebView development
+
+Be concise and helpful. When referencing code examples, mention them by name."""
+
 
 # Global AI agent instance
 _ai_agent: AuroraAgent | None = None
 _ai_agent_error: str | None = None
 _agent_lock = threading.Lock()
+_active_view: object | None = None
 
 
 def get_ai_agent() -> AuroraAgent | None:
@@ -81,9 +86,9 @@ def register_ai_apis(
     Returns:
         Dict of API function references for cleanup
     """
-    global _ai_agent, _ai_agent_error
+    global _ai_agent, _ai_agent_error, _active_view
 
-    # Create AI agent with the WebView when a usable provider is configured.
+    # Register the interface now. Construct a provider only on an AI request.
     api_keys = _get_api_key_status()
     logger.info("API key status checked.")
 
@@ -133,52 +138,43 @@ def register_ai_apis(
 
         effective_emit_callback = dev_emit_callback
 
-    if default_model is None:
-        _ai_agent_error = (
-            "AI agent unavailable: configure OPENAI_API_KEY, ANTHROPIC_API_KEY, "
-            "GEMINI_API_KEY, DEEPSEEK_API_KEY, or OLLAMA_BASE_URL."
-        )
-        logger.warning(_ai_agent_error)
-    else:
-        # System prompt for Gallery AI assistant
-        system_prompt = """You are an AI assistant integrated into AuroraView Gallery.
-You help users explore and run code examples, understand AuroraView features,
-and provide guidance on WebView development.
+    registration = object()
+    with _agent_lock:
+        _active_view = registration
+        _ai_agent = None
+        _ai_agent_error = None if default_model else "Configure an AI provider to enable chat."
 
-Available capabilities:
-- Run Python examples from the gallery
-- Explain code and concepts
-- Help with AuroraView API usage
-- Answer questions about WebView development
+    def resolve_agent() -> AuroraAgent | None:
+        global _ai_agent, _ai_agent_error
 
-Be concise and helpful. When referencing code examples, mention them by name."""
+        with _agent_lock:
+            if _active_view is not registration:
+                return None
+            if _ai_agent is not None or _ai_agent_error is not None:
+                return _ai_agent
+            try:
+                ai_runtime.activate()
+                from auroraview_ai import AgentConfig, AuroraAgent
 
-        config = AgentConfig(
-            model=default_model,
-            system_prompt=system_prompt,
-        )
-
-        if api_keys["deepseek"] and default_model.startswith("deepseek-"):
-            config.api_key = os.environ.get("DEEPSEEK_API_KEY")
-
-        try:
-            with _agent_lock:
-                _ai_agent = AuroraAgent(
+                config = AgentConfig(model=default_model, system_prompt=SYSTEM_PROMPT)
+                if default_model and default_model.startswith("deepseek-"):
+                    config.api_key = os.environ.get("DEEPSEEK_API_KEY")
+                agent = AuroraAgent(
                     config=config,
                     webview=webview,
                     emit_callback=effective_emit_callback,
                     auto_discover_apis=True,
                 )
-                _ai_agent_error = None
-
-            _ai_agent.set_emit_callback(effective_emit_callback)
-            tool_count = _ai_agent.discover_tools()
-            logger.info("AI Agent initialized with %d tools discovered", tool_count)
-        except Exception as e:
-            with _agent_lock:
-                _ai_agent = None
-                _ai_agent_error = str(e)
-            logger.warning("AI Agent disabled: %s", e)
+                agent.set_emit_callback(effective_emit_callback)
+                agent.discover_tools()
+            except ImportError:
+                _ai_agent_error = "Install the optional AI package to enable chat."
+            except Exception as exc:
+                logger.warning("AI provider initialization failed (%s)", type(exc).__name__)
+                _ai_agent_error = "AI provider initialization failed."
+            else:
+                _ai_agent = agent
+            return _ai_agent
 
     # ==================== API Handlers ====================
 
@@ -193,11 +189,12 @@ Be concise and helpful. When referencing code examples, mention them by name."""
         Returns:
             Dict with status and response or error
         """
-        if not _ai_agent:
+        agent = resolve_agent()
+        if agent is None:
             return {"status": "error", "message": _ai_agent_error or "AI agent not initialized"}
 
         try:
-            response = _ai_agent.chat_sync(message, session_id=session_id)
+            response = agent.chat_sync(message, session_id=session_id)
             return {"status": "ok", "response": response}
         except ImportError as e:
             return {
@@ -221,12 +218,13 @@ Be concise and helpful. When referencing code examples, mention them by name."""
         Returns:
             Dict with status (streaming is handled via events)
         """
-        if not _ai_agent:
+        agent = resolve_agent()
+        if agent is None:
             return {"status": "error", "message": _ai_agent_error or "AI agent not initialized"}
 
         async def stream_chat():
             try:
-                async for _ in _ai_agent.chat_stream(message, session_id=session_id):
+                async for _ in agent.chat_stream(message, session_id=session_id):
                     pass  # Events are emitted via callback
             except Exception as e:
                 logger.exception("Error in streaming chat")
@@ -235,9 +233,7 @@ Be concise and helpful. When referencing code examples, mention them by name."""
                     effective_emit_callback("agui:run_error", {"message": str(e)})
 
         def run_async():
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            loop.run_until_complete(stream_chat())
+            asyncio.run(stream_chat())
 
         # Run in background thread
         thread = threading.Thread(target=run_async, daemon=True)
@@ -252,7 +248,8 @@ Be concise and helpful. When referencing code examples, mention them by name."""
         Returns:
             Dict with model, temperature, provider, etc.
         """
-        if not _ai_agent:
+        agent = resolve_agent()
+        if agent is None:
             return {
                 "status": "error",
                 "message": _ai_agent_error or "AI agent not initialized",
@@ -261,10 +258,10 @@ Be concise and helpful. When referencing code examples, mention them by name."""
             }
 
         return {
-            "model": _ai_agent.config.model,
-            "temperature": _ai_agent.config.temperature,
-            "max_tokens": _ai_agent.config.max_tokens,
-            "provider": _ai_agent.config.infer_provider().value,
+            "model": agent.config.model,
+            "temperature": agent.config.temperature,
+            "max_tokens": agent.config.max_tokens,
+            "provider": agent.config.infer_provider().value,
         }
 
     @webview.bind_call("ai.set_config")
@@ -285,7 +282,8 @@ Be concise and helpful. When referencing code examples, mention them by name."""
         Returns:
             Updated configuration
         """
-        if not _ai_agent:
+        agent = resolve_agent()
+        if agent is None:
             return {"status": "error", "message": _ai_agent_error or "AI agent not initialized"}
 
         if model is not None:
@@ -298,17 +296,17 @@ Be concise and helpful. When referencing code examples, mention them by name."""
                         "status": "error",
                         "message": "DEEPSEEK_API_KEY environment variable not set",
                     }
-                _ai_agent.config.api_key = api_key
+                agent.config.api_key = api_key
             else:
-                _ai_agent.config.api_key = None
+                agent.config.api_key = None
             # Update model - this recreates the internal agent with new config
-            _ai_agent.model = model
+            agent.model = model
         if temperature is not None:
-            _ai_agent.config.temperature = max(0.0, min(2.0, temperature))
+            agent.config.temperature = max(0.0, min(2.0, temperature))
         if max_tokens is not None:
-            _ai_agent.config.max_tokens = max_tokens
+            agent.config.max_tokens = max_tokens
         if system_prompt is not None:
-            _ai_agent.config.system_prompt = system_prompt
+            agent.config.system_prompt = system_prompt
 
         return ai_get_config()
 
@@ -322,6 +320,11 @@ Be concise and helpful. When referencing code examples, mention them by name."""
         Returns:
             List of model info dicts
         """
+        try:
+            ai_runtime.activate()
+            from auroraview_ai import AVAILABLE_MODELS, ProviderType, get_models_for_provider
+        except ImportError:
+            return []
         api_keys = _get_api_key_status()
 
         if provider:
@@ -363,7 +366,8 @@ Be concise and helpful. When referencing code examples, mention them by name."""
         Returns:
             List of tool definitions
         """
-        if not _ai_agent:
+        agent = resolve_agent()
+        if agent is None:
             return []
 
         return [
@@ -372,7 +376,7 @@ Be concise and helpful. When referencing code examples, mention them by name."""
                 "description": t.description,
                 "parameters": t.get_schema(),
             }
-            for t in _ai_agent.get_tools()
+            for t in agent.get_tools()
         ]
 
     @webview.bind_call("ai.get_session")
@@ -385,11 +389,12 @@ Be concise and helpful. When referencing code examples, mention them by name."""
         Returns:
             Session info with messages
         """
-        if not _ai_agent:
+        agent = resolve_agent()
+        if agent is None:
             return {"status": "error", "message": _ai_agent_error or "AI agent not initialized"}
 
-        sid = _ai_agent.get_session(session_id)
-        messages = _ai_agent._sessions.get(sid, [])
+        sid = agent.get_session(session_id)
+        messages = agent._sessions.get(sid, [])
         return {
             "id": sid,
             "messages": messages,
@@ -405,10 +410,11 @@ Be concise and helpful. When referencing code examples, mention them by name."""
         Returns:
             Status dict
         """
-        if not _ai_agent:
+        agent = resolve_agent()
+        if agent is None:
             return {"status": "error", "message": _ai_agent_error or "AI agent not initialized"}
 
-        _ai_agent.clear_session(session_id)
+        agent.clear_session(session_id)
         return {"status": "ok"}
 
     @webview.bind_call("ai.discover_tools")
@@ -418,10 +424,11 @@ Be concise and helpful. When referencing code examples, mention them by name."""
         Returns:
             Number of tools discovered
         """
-        if not _ai_agent:
+        agent = resolve_agent()
+        if agent is None:
             return {"status": "error", "message": _ai_agent_error or "AI agent not initialized"}
 
-        count = _ai_agent.discover_tools()
+        count = agent.discover_tools()
         return {"status": "ok", "count": count}
 
     logger.info("Registered AI Agent APIs")
@@ -437,7 +444,9 @@ Be concise and helpful. When referencing code examples, mention them by name."""
 
 def cleanup_ai_agent() -> None:
     """Cleanup AI agent resources."""
-    global _ai_agent
+    global _active_view, _ai_agent, _ai_agent_error
     with _agent_lock:
+        _active_view = None
         _ai_agent = None
+        _ai_agent_error = None
     logger.info("AI Agent cleaned up")

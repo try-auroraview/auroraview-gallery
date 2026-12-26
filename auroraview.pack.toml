@@ -159,7 +159,7 @@ icon = "assets/icons/auroraview-256.png"
 copyright = "Copyright 2025 AuroraView Team"
 category = "Developer Tools"
 short_description = "AuroraView Feature Gallery"
-resources = ["examples"]
+resources = ["examples", "providers"]
 
 # Windows-specific
 [bundle.windows]
@@ -199,6 +199,12 @@ use_vx = true
 before_collect = []
 after_pack = []
 
+
+[[hooks.collect]]
+source = "providers/*.zip"
+dest = "resources/providers"
+preserve_structure = false
+description = "Verified offline AI providers"
 
 [[hooks.collect]]
 source = "examples/*.py"

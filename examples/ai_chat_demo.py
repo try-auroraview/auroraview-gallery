@@ -801,7 +801,7 @@ class AIChatWindow(QMainWindow):
     def _refresh_dependency_status(self) -> None:
         """Refresh missing dependency list from the demo docstring Requirements."""
         try:
-            from gallery.backend.dependency_installer import (
+            from backend.dependency_installer import (
                 get_missing_requirements,
                 parse_requirements_from_docstring,
             )
@@ -833,7 +833,7 @@ class AIChatWindow(QMainWindow):
         try:
             from threading import Event
 
-            from gallery.backend.dependency_installer import install_requirements
+            from backend.dependency_installer import install_requirements
         except Exception as exc:
             QMessageBox.critical(self, "Error", f"Dependency installer not available: {exc}")
             return
