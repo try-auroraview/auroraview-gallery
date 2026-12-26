@@ -21,6 +21,29 @@ REPLY = 'DEBUG Python response: {"id":"av_call_1","ok":true,"result":[{"id":"sam
 
 
 class StartupTests(unittest.TestCase):
+    def test_transient_windows_sharing_violation_does_not_hide_startup_failure(self):
+        locked = PermissionError("file still in use")
+        locked.winerror = 32
+        with patch.object(smoke, "TemporaryDirectory") as folder, patch.object(smoke.time, "sleep"):
+            folder.return_value.name = "isolated"
+            cleanup = folder.return_value.cleanup
+            cleanup.side_effect = [locked, None]
+            with self.assertRaisesRegex(RuntimeError, "startup failed"), smoke.smoke_directory():
+                raise RuntimeError("startup failed")
+            self.assertEqual(cleanup.call_count, 2)
+
+    def test_persistent_directory_lock_is_reported(self):
+        locked = PermissionError("file still in use")
+        locked.winerror = 32
+        with (
+            patch.object(smoke, "TemporaryDirectory") as folder,
+            patch.object(smoke.time, "monotonic", side_effect=[0, 21]),
+        ):
+            folder.return_value.name = "isolated"
+            folder.return_value.cleanup.side_effect = locked
+            with self.assertRaises(PermissionError), smoke.smoke_directory():
+                pass
+
     def test_requires_correlated_response_and_later_heartbeat(self):
         state = smoke.Startup()
         for line in (SAMPLES, REPLY, READY, PONG, SAMPLES, REPLY.replace("av_call_1", "other")):

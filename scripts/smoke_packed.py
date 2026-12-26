@@ -11,7 +11,7 @@ import subprocess
 import tarfile
 import time
 import zipfile
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -108,6 +108,27 @@ def stop_group(process: subprocess.Popen) -> None:
     process.wait(timeout=5)
 
 
+@contextmanager
+def smoke_directory():
+    """Wait for Windows helpers to release inherited output and WebView2 files."""
+    folder = TemporaryDirectory(prefix="gallery-smoke-")
+    try:
+        yield Path(folder.name)
+    finally:
+        deadline = time.monotonic() + 20
+        while True:
+            try:
+                folder.cleanup()
+                break
+            except OSError as exc:
+                if (
+                    getattr(exc, "winerror", None) not in (5, 32, 145)
+                    or time.monotonic() >= deadline
+                ):
+                    raise
+                time.sleep(0.25)
+
+
 def launch(executable: Path, startup: Startup, timeout: float = 120) -> None:
     # Read only complete records from this invocation. Raw IPC can contain
     # private data, so keep it inside the temporary directory.
@@ -150,8 +171,8 @@ def main() -> None:
     started = time.monotonic()
     report = {"target": target, "passed": False}
     try:
-        with TemporaryDirectory(prefix="gallery-smoke-") as temp:
-            executable = unpack(gallery.OUTPUT, target, Path(temp))
+        with smoke_directory() as temp:
+            executable = unpack(gallery.OUTPUT, target, temp)
             report["sha256"] = gallery.sha256(executable)
             launch(executable, startup)
         report["passed"] = True
