@@ -183,7 +183,7 @@ export function useAIAgent() {
 
   // Send message
   const sendMessage = useCallback(async (content: string) => {
-    if (!client || !content.trim()) return;
+    if (!isReady || !client || !content.trim()) return;
 
     // Add user message
     const userMessage: AIMessage = {
@@ -222,11 +222,11 @@ export function useAIAgent() {
       setError(err instanceof Error ? err.message : 'Unknown error');
       setIsLoading(false);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   // Send message (non-streaming)
   const sendMessageSync = useCallback(async (content: string) => {
-    if (!client || !content.trim()) return;
+    if (!isReady || !client || !content.trim()) return;
 
     // Add user message
     const userMessage: AIMessage = {
@@ -260,11 +260,11 @@ export function useAIAgent() {
     } finally {
       setIsLoading(false);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   // Change model
   const changeModel = useCallback(async (modelId: string) => {
-    if (!client) return;
+    if (!isReady || !client) return;
 
     try {
       await client.call('ai.set_config', { model: modelId });
@@ -272,11 +272,15 @@ export function useAIAgent() {
     } catch (err) {
       console.error('[AI Agent] Failed to change model:', err);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   // Clear session
   const clearSession = useCallback(async () => {
-    if (!client) return;
+    if (!isReady || !client) {
+      setMessages([]);
+      setError(undefined);
+      return;
+    }
 
     try {
       await client.call('ai.clear_session');
@@ -285,11 +289,11 @@ export function useAIAgent() {
     } catch (err) {
       console.error('[AI Agent] Failed to clear session:', err);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   // Refresh tools
   const refreshTools = useCallback(async () => {
-    if (!client) return;
+    if (!isReady || !client) return;
 
     try {
       await client.call('ai.discover_tools');
@@ -298,7 +302,7 @@ export function useAIAgent() {
     } catch (err) {
       console.error('[AI Agent] Failed to refresh tools:', err);
     }
-  }, [client]);
+  }, [isReady, client]);
 
   return {
     // State

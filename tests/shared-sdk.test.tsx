@@ -12,6 +12,7 @@ test('Gallery and AI use the installed client and clean up their own subscriptio
     ['ai.get_api_keys', {}],
     ['ai.get_tools', []],
     ['ai.get_config', { model: 'test-model' }],
+    ['ai.clear_session', { status: 'ok' }],
   ]);
   Object.assign(win, {
     auroraview: {
@@ -69,12 +70,87 @@ test('Gallery and AI use the installed client and clean up their own subscriptio
     });
     assert.equal(state.current?.assistant.messages.at(-1)?.content, 'Hello');
     assert.deepEqual(received, [{ delta: 'Hello' }]);
+    await act(async () => { await state.current!.assistant.clearSession(); });
+    assert.equal(calls.at(-1), 'ai.clear_session');
+    assert.deepEqual(state.current?.assistant.messages, []);
   } finally {
     act(() => root.unmount());
     assert.equal(emitter.handlerCount('backend_error'), 0);
     assert.equal(emitter.handlerCount(event), 1);
     unsubscribe();
     assert.equal(emitter.handlerCount(event), 0);
+    await win.happyDOM.close();
+  }
+});
+
+test('AI controls and Clear Chat stay safe without a host bridge', async () => {
+  const win = new Window({ url: 'https://gallery.test/' });
+  Object.assign(globalThis, {
+    document: win.document, window: win, HTMLElement: win.HTMLElement, Node: win.Node,
+    MutationObserver: win.MutationObserver, ResizeObserver: win.ResizeObserver,
+    Element: win.Element, getComputedStyle: win.getComputedStyle.bind(win),
+    requestAnimationFrame: win.requestAnimationFrame.bind(win),
+    cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const errors: unknown[][] = [];
+  const originalConsoleError = console.error;
+  console.error = (...args: unknown[]) => { errors.push(args); };
+  const { createRoot } = await import('react-dom/client');
+  const { AISidebar } = await import('../src/components/AISidebar');
+  const { useAIAgent } = await import('../src/hooks/useAIAgent');
+  const state = React.createRef<ReturnType<typeof useAIAgent>>();
+  function Consumer() {
+    const assistant = useAIAgent();
+    React.useImperativeHandle(state, () => assistant, [assistant]);
+    return null;
+  }
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => {
+      root.render(
+        <React.StrictMode>
+          <AISidebar />
+          <Consumer />
+        </React.StrictMode>,
+      );
+    });
+    assert.equal(state.current?.isReady, false);
+
+    const toggle = host.querySelector<HTMLButtonElement>('button[title*="AI Assistant"]');
+    assert.ok(toggle);
+    await act(async () => { toggle.click(); });
+
+    const clearButton = host.querySelector<HTMLButtonElement>('button[title="Clear Chat"]');
+    assert.ok(clearButton);
+    await act(async () => { clearButton.click(); });
+
+    const toolsButton = host.querySelector<HTMLButtonElement>('button[title="View Tools"]');
+    assert.ok(toolsButton);
+    await act(async () => { toolsButton.click(); });
+    const refreshButton = Array.from(host.querySelectorAll('button')).find(
+      btn => btn.textContent?.trim() === 'Refresh',
+    );
+    assert.ok(refreshButton);
+    await act(async () => { refreshButton.click(); });
+
+    await act(async () => {
+      await state.current!.sendMessage('hello');
+      await state.current!.sendMessageSync('hello');
+      await state.current!.changeModel('gpt-4o');
+      await state.current!.refreshTools();
+      await state.current!.clearSession();
+    });
+
+    assert.deepEqual(state.current?.messages, []);
+    assert.equal(state.current?.error, undefined);
+    assert.equal(state.current?.isLoading, false);
+    assert.deepEqual(errors, []);
+  } finally {
+    act(() => root.unmount());
+    console.error = originalConsoleError;
+    host.remove();
     await win.happyDOM.close();
   }
 });
