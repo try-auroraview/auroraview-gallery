@@ -36,6 +36,7 @@ export function AnimatedCard({
 
   // Entrance animation
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const card = cardRef.current;
     if (!card) return;
 
@@ -59,6 +60,7 @@ export function AnimatedCard({
 
   // Hover animation
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const card = cardRef.current;
     const glow = glowRef.current;
     if (!card) return;
@@ -107,6 +109,7 @@ export function AnimatedCard({
 
   // Magnetic effect
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (!enableMagnetic) return;
 
     const card = cardRef.current;
@@ -217,6 +220,7 @@ export function AnimatedCardGrid({
   const gridRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const grid = gridRef.current;
     if (!grid) return;
 

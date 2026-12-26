@@ -1,13 +1,3 @@
-/**
- * AnimatedHeader - Header with GSAP text and element animations
- *
- * Features:
- * - Typewriter effect for title
- * - Floating animation for logo
- * - Staggered entrance for elements
- * - Particle background effect
- */
-
 import { useRef, useEffect, type ReactNode } from 'react';
 import gsap from 'gsap';
 
@@ -18,161 +8,47 @@ interface AnimatedHeaderProps {
 }
 
 export function AnimatedHeader({ title, subtitle, children }: AnimatedHeaderProps) {
-  const headerRef = useRef<HTMLElement>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const subtitleRef = useRef<HTMLParagraphElement>(null);
-  const childrenRef = useRef<HTMLDivElement>(null);
-  const particlesRef = useRef<HTMLDivElement>(null);
-
-  // Title animation with character split
-  useEffect(() => {
-    const titleEl = titleRef.current;
-    if (!titleEl) return;
-
-    // Split text into characters
-    const chars = title.split('');
-    titleEl.innerHTML = chars
-      .map((char) => `<span class="inline-block">${char === ' ' ? '&nbsp;' : char}</span>`)
-      .join('');
-
-    const charElements = titleEl.querySelectorAll('span');
-
-    gsap.fromTo(
-      charElements,
-      {
-        opacity: 0,
-        y: 50,
-        rotateX: -90,
-      },
-      {
-        opacity: 1,
-        y: 0,
-        rotateX: 0,
-        duration: 0.8,
-        stagger: 0.03,
-        ease: 'back.out(1.7)',
-      }
-    );
-  }, [title]);
-
-  // Subtitle animation
-  useEffect(() => {
-    const subtitleEl = subtitleRef.current;
-    if (!subtitleEl || !subtitle) return;
-
-    gsap.fromTo(
-      subtitleEl,
-      {
-        opacity: 0,
-        y: 20,
-      },
-      {
-        opacity: 1,
-        y: 0,
-        duration: 0.6,
-        delay: 0.5,
-        ease: 'power3.out',
-      }
-    );
-  }, [subtitle]);
-
-  // Children animation
-  useEffect(() => {
-    const childrenEl = childrenRef.current;
-    if (!childrenEl) return;
-
-    gsap.fromTo(
-      childrenEl,
-      {
-        opacity: 0,
-        x: 30,
-      },
-      {
-        opacity: 1,
-        x: 0,
-        duration: 0.6,
-        delay: 0.3,
-        ease: 'power3.out',
-      }
-    );
-  }, []);
-
-  // Particle effect
-  useEffect(() => {
-    const container = particlesRef.current;
-    if (!container) return;
-
-    const particles: HTMLDivElement[] = [];
-    const particleCount = 25;
-
-    for (let i = 0; i < particleCount; i++) {
-      const particle = document.createElement('div');
-      particle.className = 'absolute rounded-full pointer-events-none';
-      // Use primary color (violet/purple) for particles
-      const hue = 270 + Math.random() * 30; // Purple range
-      particle.style.cssText = `
-        width: ${Math.random() * 4 + 2}px;
-        height: ${Math.random() * 4 + 2}px;
-        background: hsl(${hue}, 70%, ${50 + Math.random() * 20}%);
-        opacity: ${Math.random() * 0.4 + 0.1};
-        left: ${Math.random() * 100}%;
-        top: ${Math.random() * 100}%;
-        filter: blur(${Math.random() * 1}px);
-      `;
-      container.appendChild(particle);
-      particles.push(particle);
-
-      // Animate each particle
-      gsap.to(particle, {
-        y: -100 - Math.random() * 100,
-        x: (Math.random() - 0.5) * 100,
-        opacity: 0,
-        duration: 3 + Math.random() * 2,
-        delay: Math.random() * 2,
-        repeat: -1,
-        ease: 'power1.out',
-      });
-    }
-
-    return () => {
-      particles.forEach((p) => p.remove());
-    };
-  }, []);
-
   return (
-    <header ref={headerRef} className="mb-10 flex items-start justify-between relative">
-      {/* Particle container */}
-      <div
-        ref={particlesRef}
-        className="absolute inset-0 overflow-hidden pointer-events-none"
-        style={{ zIndex: 0 }}
-      />
-
-      <div className="relative z-[1]">
-        <h1
-          ref={titleRef}
-          className="text-4xl font-bold mb-3 bg-gradient-to-r from-foreground via-primary to-purple-400 bg-clip-text text-transparent"
-          style={{ perspective: '1000px' }}
-        >
-          {title}
-        </h1>
-        {subtitle && (
-          <p ref={subtitleRef} className="text-muted-foreground text-lg">
-            {subtitle}
-          </p>
-        )}
+    <header className="av-hero">
+      <div className="av-hero-light" aria-hidden="true">
+        <svg viewBox="0 0 600 190" preserveAspectRatio="xMaxYMid slice" fill="none">
+          <defs>
+            <linearGradient id="av-ice" x1="158" y1="114" x2="554" y2="40" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#8BE6EE" stopOpacity="0" />
+              <stop offset=".37" stopColor="#69C2ED" stopOpacity=".56" />
+              <stop offset=".73" stopColor="#7289E8" stopOpacity=".74" />
+              <stop offset="1" stopColor="#859CEE" stopOpacity=".18" />
+            </linearGradient>
+            <linearGradient id="av-rim" x1="392" y1="-34" x2="432" y2="205" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#F4FEFF" stopOpacity=".15" />
+              <stop offset=".45" stopColor="#EDFAFF" stopOpacity=".96" />
+              <stop offset="1" stopColor="#D7F9FF" stopOpacity=".05" />
+            </linearGradient>
+            <linearGradient id="av-refraction" x1="437" y1="83" x2="547" y2="196" gradientUnits="userSpaceOnUse">
+              <stop stopColor="#FFFFFF" stopOpacity=".75" />
+              <stop offset=".38" stopColor="#ABD8FE" stopOpacity=".22" />
+              <stop offset="1" stopColor="#678BD9" stopOpacity=".45" />
+            </linearGradient>
+          </defs>
+          <path d="M70 193C248 203 213 23 342 26C422 28 409 174 614 86V217H70Z" fill="url(#av-ice)" />
+          <path d="M60 209C230 219 241 60 332 41C455 15 442 211 623 112" stroke="url(#av-rim)" strokeWidth="1.6" />
+          <path d="M195 206C360 151 290-36 502-55C373 22 445 184 648 173V206Z" fill="url(#av-refraction)" />
+          <path d="M196 206C360 151 290-36 502-55" stroke="url(#av-rim)" strokeWidth="2" />
+          <path d="M342 209C400 167 472-42 655 36L664 212Z" fill="url(#av-ice)" />
+          <path d="M301 213C422 189 419 31 643 27C589 95 631 197 731 194V221Z" fill="url(#av-refraction)" />
+          <path d="M300 213C422 189 419 31 643 27" stroke="url(#av-rim)" strokeWidth="2.4" />
+          <path d="M258 194C358 171 459 94 617 150V206H257Z" fill="url(#av-rim)" fillOpacity=".46" />
+        </svg>
       </div>
-
-      <div ref={childrenRef} className="relative z-[1]">
-        {children}
+      <div className="av-hero-copy">
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
       </div>
+      <div className="av-hero-tools">{children}</div>
     </header>
   );
 }
 
-/**
- * AnimatedTitle - Standalone animated title component
- */
 interface AnimatedTitleProps {
   text: string;
   className?: string;
@@ -183,6 +59,7 @@ export function AnimatedTitle({ text, className, delay = 0 }: AnimatedTitleProps
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const titleEl = titleRef.current;
     if (!titleEl) return;
 
@@ -237,6 +114,7 @@ export function GlowingText({
   const textRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const text = textRef.current;
     if (!text) return;
 

@@ -287,7 +287,7 @@ function App() {
 
     if (!hasSearch && !hasTags) return null;
 
-    const query = searchQuery.toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
     return samples.filter((sample: Sample) => {
       // Search filter
       const matchesSearch = !hasSearch || (
@@ -874,17 +874,17 @@ function App() {
   if (isReady && !dataLoaded && !failure) {
 
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="av-gallery flex items-center justify-center">
         <div className="text-muted-foreground">Loading samples...</div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-white">
+    <div className="av-gallery flex">
       {failure && (
-        <div role="alert" className="fixed top-0 left-0 right-0 z-50 bg-red-50 border-b border-red-200 text-red-900">
-          <div className="max-w-5xl mx-auto px-6 py-3 flex items-center justify-between">
+        <div role="alert" className="av-recovery">
+          <div className="flex flex-wrap gap-3 items-center justify-between">
             <div className="text-sm">
               <span className="font-semibold">Backend Error:</span> {failure}
             </div>
@@ -917,6 +917,15 @@ function App() {
       )}
 
       <AnimatedSidebar
+        categories={categories}
+        samplesByCategory={samplesByCategory}
+        onHomeClick={() => {
+          setViewMode('gallery');
+          setActiveCategory(null);
+          setSearchQuery('');
+          handleClearTags();
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }}
         activeCategory={activeCategory}
         onCategoryClick={handleCategoryClick}
         onSettingsClick={handleSettingsClick}
@@ -929,11 +938,13 @@ function App() {
       />
 
       <SplitLayout sidePanel={sidePanelConfig}>
-        <main className="flex-1 p-8 max-w-5xl ml-14">
+        <main className="av-workspace">
         {/* Header */}
         <AnimatedHeader
           title="AuroraView Gallery"
-          subtitle="Explore all features and components with live demos and source code"
+          subtitle={samples.length
+            ? [samples.length + ' examples', Object.keys(categories).length + ' collections'].join(' · ')
+            : 'Explore the examples and their source code'}
         >
           <ExtensionToolbar
             extensions={displayExtensions}

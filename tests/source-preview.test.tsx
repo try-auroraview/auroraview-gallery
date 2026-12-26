@@ -35,7 +35,9 @@ function mount(getSource?: (id: string) => Promise<string>) {
     </>;
   }
   act(() => root.render(<React.StrictMode><Gallery /></React.StrictMode>));
-  const trigger = host.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!;
+  const trigger = host.querySelector<HTMLButtonElement>('button[aria-description]')!;
+  assert.ok(trigger.getAttribute('aria-label')?.includes(sample.title));
+  assert.match(trigger.getAttribute('aria-description') || '', /dialog|对话框/);
   const open = () => act(async () => { trigger.focus(); trigger.click(); });
   return { host, open, calls, trigger };
 }

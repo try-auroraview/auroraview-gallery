@@ -21,6 +21,7 @@ export function PageTransition({ children, className, transitionKey }: PageTrans
   const previousKeyRef = useRef(transitionKey);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -93,6 +94,7 @@ export function StaggeredList({
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -137,6 +139,7 @@ export function LoadingSpinner({ size = 40, color = '#00d4ff' }: LoadingSpinnerP
   const dotsRef = useRef<HTMLDivElement[]>([]);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const dots = dotsRef.current;
 
     dots.forEach((dot, i) => {
@@ -196,6 +199,7 @@ export function ProgressBar({
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const bar = barRef.current;
     if (!bar) return;
 
@@ -243,6 +247,7 @@ export function SkeletonLoader({
   const skeletonRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const skeleton = skeletonRef.current;
     if (!skeleton) return;
 

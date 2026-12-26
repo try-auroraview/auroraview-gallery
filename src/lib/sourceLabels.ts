@@ -1,5 +1,6 @@
 const english = {
   view: 'View Source',
+  preview: 'Open the source preview dialog',
   run: 'Run Demo',
   close: 'Close source preview',
   loading: 'Loading source…',
@@ -16,6 +17,7 @@ const english = {
 
 const chinese: typeof english = {
   view: '查看源码',
+  preview: '打开源码预览对话框',
   run: '运行示例',
   close: '关闭源码预览',
   loading: '正在读取源码…',
