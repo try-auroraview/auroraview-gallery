@@ -128,6 +128,11 @@ export function SampleCard({ sample, onViewSource, onRun }: SampleCardProps) {
       <div className="gallery-sample-actions flex gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 motion-safe:transition-opacity">
         <AgentIconButton className="gallery-view-source" icon={<Icons.Code size={16} />}
           title={labels.view} label={`${labels.view} · ${sample.title}`} aria-haspopup="dialog"
+          onClick={event => {
+            event.stopPropagation();
+            event.currentTarget.focus({ preventScroll: true });
+            onViewSource(sample.id);
+          }}
           size="md" />
         <AgentIconButton className="gallery-run-sample" icon={<Icons.Play size={16} fill="currentColor" />}
           title={labels.run} label={`${labels.run} · ${sample.title}`}

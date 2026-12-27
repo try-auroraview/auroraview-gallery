@@ -21,6 +21,10 @@ test-source:
 test-sdk:
     {{node}} node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.app.json --test tests/shared-sdk.test.tsx
 
+# Replay the production bundle against a deterministic IPC fixture.
+test-interactions seed="271828" rounds="12": build
+    {{node}} scripts/check_interactions.mjs --seed {{seed}} --rounds {{rounds}}
+
 # Contract checks use only the build interpreter and tracked files.
 check-pack:
     {{python}} -m unittest discover -s tests -p "test_pack*.py" -v
@@ -57,4 +61,4 @@ py-check:
 sync-examples checkout:
     python scripts/sync_examples.py {{checkout}}
 
-check: build lint test-source test-sdk py-check test-host check-pack
+check: test-interactions lint test-source test-sdk py-check test-host check-pack

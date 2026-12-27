@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
+import { validateCatalog } from './lib/catalog';
 import { AnimatedSidebar } from './components/AnimatedSidebar';
 import { CategorySection } from './components/CategorySection';
 import { QuickLinks } from './components/QuickLinks';
@@ -93,6 +94,8 @@ function App() {
   const [samples, setSamples] = useState<Sample[]>([]);
   const [categories, setCategories] = useState<Record<string, Category>>({});
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
 
   const {
     isReady,
@@ -197,21 +200,6 @@ function App() {
   const [depModalSampleTitle, setDepModalSampleTitle] = useState('');
   const [depModalMissing, setDepModalMissing] = useState<string[]>([]);
 
-  // Load samples and categories from Python backend
-  useEffect(() => {
-    if (isReady && !dataLoaded) {
-      Promise.all([getSamples(), getCategories()])
-        .then(([samplesData, categoriesData]) => {
-          setSamples(samplesData);
-          setCategories(categoriesData);
-          setDataLoaded(true);
-        })
-        .catch((err) => {
-          console.error('Failed to load samples/categories:', err);
-        });
-    }
-  }, [isReady, dataLoaded, getSamples, getCategories]);
-
   // Load installed WebView extensions
   const refreshExtensions = useCallback(async () => {
     if (!isReady) return;
@@ -277,7 +265,7 @@ function App() {
 
   // Group samples by category
   const samplesByCategory = useMemo(() => {
-    const result: Record<string, Sample[]> = {};
+    const result: Record<string, Sample[]> = Object.create(null);
     for (const sample of samples) {
       if (!result[sample.category]) {
         result[sample.category] = [];
@@ -341,26 +329,40 @@ function App() {
     setToast(prev => ({ ...prev, visible: false }));
   }, []);
 
+  // Initial load and retries share one request pair. A stale response cannot
+  // replace a newer catalog after a reconnect or a Strict Mode remount.
+  useEffect(() => {
+    if (!isReady) return;
+    let active = true;
+    const load = async () => {
+      await Promise.resolve();
+      if (!active) return;
+      try {
+        const [items, groups] = await Promise.all([getSamples(), getCategories()]);
+        if (!active) return;
+        validateCatalog(items, groups);
+        setSamples(items);
+        setCategories(groups);
+        setCatalogError(null);
+        setDataLoaded(true);
+        if (catalogAttempt > 0) showToast('Backend reconnected', 'success');
+      } catch {
+        if (active) setCatalogError('Could not load samples. Retry to reconnect.');
+      } finally {
+        if (active) setBackendRetrying(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [isReady, catalogAttempt, getSamples, getCategories, showToast]);
+
   const handleRetryBackend = useCallback(() => {
     if (backendRetrying) return;
-    setBackendRetrying(true);
     clearBackendError();
-    setDataLoaded(false);
-    Promise.all([getSamples(), getCategories()])
-      .then(([samplesData, categoriesData]) => {
-        setSamples(samplesData);
-        setCategories(categoriesData);
-        setDataLoaded(true);
-        showToast('Backend reconnected', 'success');
-      })
-      .catch((err) => {
-        console.error('Failed to reload data:', err);
-        showToast('Failed to reload data', 'error');
-      })
-      .finally(() => {
-        setBackendRetrying(false);
-      });
-  }, [backendRetrying, clearBackendError, getSamples, getCategories, showToast]);
+    setBackendRetrying(true);
+    setCatalogError(null);
+    setCatalogAttempt(attempt => attempt + 1);
+  }, [backendRetrying, clearBackendError]);
 
   const handleRestartBackend = useCallback(async () => {
     if (backendRestarting) return;
@@ -868,7 +870,8 @@ function App() {
   }, [sidePanelOpen, activeSidePanelExtension, handleCloseSidePanel, handleOpenUrl]);
 
   // Show loading state while data is being fetched
-  if (isReady && !dataLoaded && !backendError) {
+  const failure = catalogError || backendError;
+  if (isReady && !dataLoaded && !failure) {
 
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -879,11 +882,11 @@ function App() {
 
   return (
     <div className="flex min-h-screen bg-white">
-      {backendError && (
-        <div className="fixed top-0 left-0 right-0 z-50 bg-red-50 border-b border-red-200 text-red-900">
+      {failure && (
+        <div role="alert" className="fixed top-0 left-0 right-0 z-50 bg-red-50 border-b border-red-200 text-red-900">
           <div className="max-w-5xl mx-auto px-6 py-3 flex items-center justify-between">
             <div className="text-sm">
-              <span className="font-semibold">Backend Error:</span> {backendError}
+              <span className="font-semibold">Backend Error:</span> {failure}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -901,7 +904,8 @@ function App() {
                 {backendRestarting ? 'Restarting...' : 'Restart'}
               </button>
               <button
-                onClick={clearBackendError}
+                hidden={!dataLoaded}
+                onClick={() => { clearBackendError(); setCatalogError(null); }}
                 className="text-sm px-2 py-1 rounded border border-red-300 hover:bg-red-100"
               >
                 Dismiss
