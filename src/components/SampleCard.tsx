@@ -125,7 +125,7 @@ export function SampleCard({ sample, onViewSource, onRun }: SampleCardProps) {
       {/* Actions */}
       <div className="gallery-sample-actions flex gap-1">
         <AgentIconButton className="gallery-view-source" icon={<Icons.Code size={16} />}
-          title={labels.view} label={`${labels.view} · ${sample.title}`} aria-description={labels.preview}
+          title={labels.view} label={`${labels.view} · ${sample.title}`} aria-haspopup="dialog" aria-description={labels.preview}
           onClick={event => {
             event.stopPropagation();
             event.currentTarget.focus({ preventScroll: true });
