@@ -46,8 +46,8 @@ export function CategorySection({
   const gradient = categoryGradients[categoryId] || 'from-gray-500 to-gray-600';
 
   return (
-    <section id={`category-${categoryId}`} className="mb-12">
-      <div className="mb-5 flex items-center gap-4">
+    <section id={`category-${categoryId}`} className="av-category">
+      <div className="mb-4 flex items-center gap-3">
         <div className={cn(
           "w-10 h-10 rounded-xl flex items-center justify-center",
           "bg-gradient-to-br shadow-lg",

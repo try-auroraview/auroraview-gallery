@@ -23,12 +23,7 @@ function QuickLink({ href, onClick, icon, iconGradient, title, description, exte
     <a
       href={href || '#'}
       onClick={handleClick}
-      className={cn(
-        "bg-card border border-border rounded-xl p-5 no-underline text-foreground",
-        "card-shadow gradient-border",
-        "transition-all flex flex-col gap-3 cursor-pointer group",
-        "hover:border-primary/40"
-      )}
+      className="av-material cursor-pointer group"
       target={external ? "_blank" : undefined}
       rel={external ? "noopener noreferrer" : undefined}
     >
@@ -57,7 +52,7 @@ interface QuickLinksProps {
 
 export function QuickLinks({ onCategoryClick, onOpenLink }: QuickLinksProps) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
+    <div className="av-shortcuts grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
       <QuickLink
         onClick={() => onCategoryClick('getting_started')}
         icon={<Icons.Sparkles className="w-6 h-6 text-white" />}

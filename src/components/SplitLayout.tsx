@@ -70,7 +70,7 @@ export function SplitLayout({
   const isOpen = !!sidePanel;
 
   return (
-    <div ref={containerRef} className="flex h-full w-full overflow-hidden">
+    <div ref={containerRef} className="av-split flex h-full w-full overflow-hidden">
       {/* Main Content Area */}
       <div
         className={cn(
