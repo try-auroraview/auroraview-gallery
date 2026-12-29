@@ -183,6 +183,7 @@ jobs:
           retention-days: 7
 
   python:
+    if: ${{ github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci:macos' }}
     name: Python host
     runs-on: windows-latest
     timeout-minutes: 15
